@@ -188,6 +188,80 @@ class HandoffTest(unittest.TestCase):
             self.check(page(cycle() + [(who, "@[[L]] " + msg)]), "review", 1, reason)
         self.check(page(cycle() + [("R", "@[[L]] Summary: ACCEPT " + A)]))
 
+    def test_numbered_sections_are_not_multipart(self):
+        events = cycle()
+        headings = "PART 1 — VERIFIED BASELINE\n(0 of 2 repairs)\nsee PART 6\n"
+        assign = ("L", "@[[B]] " + headings + "PART 2 — ORIGINAL DISPATCHER TASK\n" + SPEC)
+        review = ("L", "@[[R]] " + headings + "PART 2 — ORIGINAL DISPATCHER TASK\n"
+                  + SPEC + "\nPART 3 — IMPLEMENTATION REPORT\nBuilt " + A)
+        self.check(page([assign, events[1], review, events[3]]))
+        self.check(page([assign, events[1], ("L", review[1].replace("\nBuilt " + A, "")),
+                         events[3]]), "fail", 0, "missing_report")
+        # Headings inside real fragments are still included as body lines.
+        split = [("L", "@[[B]] Part 1/2\n" + headings + "Build a widget."),
+                 ("L", "@[[B]] Part 2/2\nPART 2 — TASK\nKeep it blue.")]
+        self.check(page(split + events[1:]))
+        for bad in (split[:1], split[::-1], [split[0], ("L", assign[1])],
+                    [("L", assign[1] + "\n[Part 2/3]")],
+                    [("L", assign[1] + "\n(2/3) Another body")],
+                    [("L", assign[1] + "\n[Part 2／3]")],
+                    [("L", "@[[B]] ## 1/2\n" + SPEC)],
+                    [("L", "@[[B]] **[1/2]**\n" + SPEC)]):
+            self.check(page(bad + events[1:]), "review", 0, "ambiguous_parts")
+
+    def test_parent_and_current_revisions_bind_independently(self):
+        report = ("Completed\n- **Parent commit:** " + B + "\n- **Current commit:** " + A
+                  + "\nChecks passed (0 of 2 repairs)")
+        events = cycle(report=report)
+        summary = ("B", "@[[L]] Summary: Current commit: " + A + "; parent: " + B)
+        self.check(page(events[:2] + [summary] + events[2:] + [summary]))
+        for altered in (report.replace("Parent commit:", "Unlabeled:"),
+                        report.replace("Current commit:", "Parent commit:"),
+                        report.replace("Current commit:", "Unlabeled:"),
+                        report.replace(A, A[:8]), report.replace("Parent commit:", "Current commit:"),
+                        report.replace(B, A), "Parent commit: " + B):
+            self.check(page(cycle(report=altered)), "review", 0, "ambiguous_revision")
+        for line in ("- **Parent commit:** " + B, "Checks passed (0 of 2 repairs)"):
+            revised = ("L", events[2][1].replace("\n" + line, ""))
+            self.check(page(events[:2] + [revised, events[3]]), "fail", 0, "missing_report")
+        self.check(page(events[:2] + [("B", "@[[L]] Summary: Built " + B)] + events[2:]),
+                   "review", 0, "ambiguous_revision")
+        for quoted in ("> Built " + A,
+                       "Example:\n```\nCurrent commit: " + A + "\nParent commit: " + B + "\n```",
+                       "Example:\n~~~text\nBuilt " + A + "\n~~~~"):
+            self.check(page(cycle(report=quoted)), "review", 0, "ambiguous_revision")
+        parent_accepted = ("R", "@[[L]] ACCEPT " + B)
+        self.check(page(events[:-1] + [parent_accepted]), "fail", 0, "revision_mismatch")
+
+    def test_markdown_verdict_has_direct_role_and_exact_version(self):
+        header = "REVIEW VERDICT — revision r1: "
+        verdict = ("R", "@[[L]] " + header + "**ACCEPT** " + A)
+        self.check(page(cycle()[:-1] + [verdict]))
+        self.check(page(cycle()[:-1] + [("B", verdict[1])]), "fail", 0, "missing_verdict")
+        self.check(page(cycle()[:-1] + [("R", verdict[1].replace(A, B))]),
+                   "fail", 0, "revision_mismatch")
+        self.check(page(cycle()[:-1] + [("R", verdict[1].replace(A, B[:8]) + "\nBase " + A)]),
+                   "review", 0, "ambiguous_revision")
+        for bad in ("Example: " + header + "**ACCEPT** " + A, header + "**ACCEPT**? " + A,
+                    header + "**ACCEPT** " + A + " (provisional only)",
+                    header + "**ACCEPT** " + A + "\n" + header + "**REJECT** " + A):
+            self.check(page(cycle()[:-1] + [("R", "@[[L]] " + bad)]),
+                       "review", 0, "ambiguous_verdict")
+        reject = ("R", verdict[1].replace("ACCEPT", "REJECT"))
+        self.check(page(cycle()[:-1] + [reject] + cycle(B)), rounds=2)
+
+    def test_final_report_is_not_a_review_request(self):
+        events = cycle()
+        final = ("L", "@[[R]] @[[U]] **FINAL ACCEPTED** " + A)
+        self.check(page(events + [final]))
+        self.check(page(events + [("L", "@[[R]] FINAL ACCEPTED " + A)]))
+        self.check(page(events[:2] + [final]), "fail", 0, "missing_review")
+        self.check(page(events[:3] + [final]), "fail", 0, "missing_verdict")
+        self.check(page(events + [("L", "@[[R]] @[[U]] Review another revision\n" + SPEC)]),
+                   "review", 1, "ambiguous_recipient")
+        self.check(page(events + [("L", "@[[R]] Example: FINAL ACCEPTED " + A)]),
+                   "fail", 1, "out_of_order")
+
     def test_redaction_including_usage_and_bad_json(self):
         secret = "PRIVATE-token /path/to/key"
         self.check(page(cycle(report=secret + "\n" + A), secret), "fail", 0, "missing_spec_line")

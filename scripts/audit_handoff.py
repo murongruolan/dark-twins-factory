@@ -27,13 +27,25 @@ NOTICE = re.compile(r"(?:status|progress|update(?=\s*[:：\]]|$)|notice|ack|rece
 UNCLEAR = re.compile(r"\b(?:do not|don't|not yet|no need|cancel(?:led)?|hold off|"
                      r"blocked|pending|not ready|not a (?:request|report|handoff))\b|"
                      r"不要|无需|暂不|尚未|未完成|暂停|取消|仅供参考", re.I)
-PART = re.compile(r"(?P<open>[\[(（【]?)[ \t]*(?:part[ \t]+)?([0-9]+)[ \t]*"
-                  r"(?:/|of\b)[ \t]*([0-9]+)(?P<close>[\])）】]?)(?=$|\s|[:：])[:：]?", re.I)
-# Unsupported or embedded headers cannot silently become unnumbered evidence.
-# A test count in prose ("checks 8/8") is not a part header.
-PART_LIKE = re.compile(r"\bpart\s*#?\s*[0-9]|分片\s*[0-9]|"
-                       r"(?:^|[\[(（【])\s*(?:第\s*)?[0-9]+\s*(?:[/／]|of\b)\s*[0-9]", re.I)
+PART = re.compile(r"(?P<open>[\[(（【]?)[ \t]*(?P<label>part[ \t]+)?(?P<num>[0-9]+)[ \t]*"
+                  r"(?P<sep>/|of\b)[ \t]*(?P<total>[0-9]+)(?P<close>[\])）】]?)"
+                  r"(?=$|\s|[:：])[:：]?", re.I)
+# Only an explicit numerator AND denominator can signal a fragment in the body.
+# Ordinary sections ("PART 2 — ..."), cross-references and statistics are prose.
+PART_LIKE = re.compile(r"^(?:[#*_\s]*[\[(（【]?\s*)"
+                       r"(?:part|分片|第)\s*#?\s*[0-9]+\s*(?:[/／]|of\b)", re.I)
 BRACKETS = {"": "", "[": "]", "(": ")", "（": "）", "【": "】"}
+FENCE = re.compile(r"^(\x60{3,}|~{3,})(.*)$")
+FINAL = re.compile(r"FINAL\s+(?:ACCEPTED|BLOCKED)\b")
+VERDICT_HEADER = re.compile(r"REVIEW\s+VERDICT\s*(?:[-–—:：]\s*)"
+                            r"(?:revision\s+r[0-9]+\s*[:：]\s*)?", re.I)
+VERDICT_WORD = re.compile(r"\b(?:ACCEPT(?:ED)?|REJECT(?:ED)?)\b", re.I)
+PARENT = re.compile(r"(?:parent|base|baseline)(?:\s+(?:commit|revision|sha|hash))?"
+                    r"\s*[:：=]?\s*$|(?:父提交|父版本|基线提交)\s*[:：=]?\s*$", re.I)
+CURRENT = re.compile(r"(?:(?:current|new|head|submitted|implementation)\s+)?"
+                     r"(?:commit|revision|sha|hash|built|head)(?:\s+(?:sha|hash))?"
+                     r"\s*[:：=]?\s*$|(?:当前提交|新提交|当前版本|提交)\s*[:：=]?\s*$", re.I)
+LABEL_BULLET = re.compile(r"^\s*(?:(?:[-+]\s+)|(?:#{1,6}\s+))?")
 
 
 def identifier(value):
@@ -69,46 +81,68 @@ def window(page, dispatch_id):
 
 def direct(message):
     body = message["content"].strip()
-    match = MENTION.match(body)
-    if not match:
-        return None, ""
-    body = body[match.end():].strip()
-    if MENTION.match(body):
+    recipients = []
+    while match := MENTION.match(body):
+        recipients.append(match[1])
+        body = body[match.end():].strip()
+    return recipients, body
+
+
+def recipient_of(recipients):
+    if len(recipients) > 1:
         raise Review("ambiguous_recipient")
-    return match[1], body
+    return recipients[0] if recipients else None
 
 
 def lines(body):
     return [s.strip() for s in body.splitlines() if s.strip()]
 
 
-def deliveries(messages, routes):
+def fragment_header(body):
+    part = PART.match(body)
+    if (part and part["sep"].lower() == "of" and part["open"] and not part["label"]
+            and not part["close"] and body[part.end():].strip()
+            and not part[0].endswith((":", "："))):
+        return None  # e.g. "(0 of 2 repairs)", rather than a numbered delivery.
+    return part
+
+
+def inline_fragment(body):
+    # A second header at a body line start is ambiguous, unlike a prose reference.
+    return any(PART_LIKE.match(s) or fragment_header(s.strip("#*_ "))
+               for s in body)
+
+
+def deliveries(messages, routes, lead):
     """Only join adjacent 1/n ... n/n headers on the same directed edge."""
     active = None
     for m in messages:
-        recipient, body = direct(m)
-        edge = routes.get((m["sender_id"], recipient))
+        recipients, body = direct(m)
+        is_final = m["sender_id"] == lead and FINAL.match(opening(lines(body)))
+        # Finals may address multiple seats. They neither supply handoff evidence
+        # nor excuse a broken sequence of numbered fragments.
+        edge = None if is_final else routes.get((m["sender_id"], recipient_of(recipients)))
         if active and edge != active:
             raise Review("ambiguous_parts")
         if not edge:
             continue
-        part = PART.match(body)
+        body_lines = lines(body)
+        part = fragment_header(body)
         if not part:
-            if active or any(PART_LIKE.search(s) for s in lines(body)):
+            if active or inline_fragment(body_lines):
                 raise Review("ambiguous_parts")
-            yield edge, lines(body)
+            yield edge, body_lines
             continue
 
-        number, total = map(int, part.group(2, 3))
-        payload = body[part.end():].strip()
-        if (not payload or BRACKETS[part["open"]] != part["close"]
-                or any(PART_LIKE.search(s) for s in lines(payload))):
+        number, total = int(part["num"]), int(part["total"])
+        payload = lines(body[part.end():])
+        if (not payload or BRACKETS[part["open"]] != part["close"] or inline_fragment(payload)):
             raise Review("ambiguous_parts")
         if not active:
             active, expected, count, chunks = edge, 1, total, []
         if number != expected or total != count or number > total:
             raise Review("ambiguous_parts")
-        chunks.extend(lines(payload))
+        chunks.extend(payload)
         if number == total:
             yield edge, chunks
             active = None
@@ -139,6 +173,59 @@ def opening(body):
     return body[0].lstrip("#*_- [【") if body else ""
 
 
+def report_revision(body):
+    # Interpret labels only in the report, never in the dispatcher text or a
+    # summary copied by the coordinator. Keep the untouched lines for comparison.
+    versions = hashes(body)
+    if not versions:
+        return None, set()
+    if any(SHORT.search(line) for line in body):
+        raise Review("ambiguous_revision")
+    current, parents, unlabeled, unquoted = set(), set(), set(), set()
+    fence = None
+    for line in body:
+        # A fenced example or quoted message is not an authoritative report field.
+        delimiter = FENCE.fullmatch(line)
+        if fence:
+            if (delimiter and delimiter[1][0] == fence[0] and len(delimiter[1]) >= len(fence)
+                    and not delimiter[2].strip()):
+                fence = None
+            continue
+        if delimiter:
+            fence = delimiter[1]
+            continue
+        if line.startswith(">"):
+            continue
+        unquoted.update(hashes([line]))
+        plain = re.sub(r"[*_\x60]", "", line)
+        for statement in re.split(r"[;；|,，]", plain):
+            for match in SHA.finditer(statement):
+                prefix = LABEL_BULLET.sub("", statement[:match.start()], count=1)
+                if PARENT.fullmatch(prefix.strip()):
+                    bucket = parents
+                elif CURRENT.fullmatch(prefix.strip()):
+                    bucket = current
+                else:
+                    bucket = unlabeled
+                bucket.add(match[0].lower())
+    if fence or not unquoted:
+        raise Review("ambiguous_revision")
+    if not parents and len(versions) == 1:
+        return versions.pop(), parents  # Existing single-commit reports.
+    if (len(current) != 1 or len(parents) != 1 or current & parents
+            or unlabeled or versions != current | parents):
+        raise Review("ambiguous_revision")
+    return current.pop(), parents
+
+
+def verdict_opening(line):
+    clean = opening([line]).lstrip("\x60")
+    prefix = VERDICT_HEADER.match(clean)
+    if prefix:
+        clean = clean[prefix.end():].lstrip("*_\x60 ")
+    return clean
+
+
 class Audit:
     def __init__(self):
         self.rounds = 0
@@ -148,13 +235,12 @@ class Audit:
         self.report = None
 
     def receive_report(self, body):
-        versions = hashes(body)
-        if len(versions) > 1 or (versions and SHORT.search(opening(body))):
-            raise Review("ambiguous_revision")
-        if not versions:
+        version, parents = report_revision(body)
+        if not version:
             return
-        version = versions.pop()
         if self.report and version == self.version:
+            if parents and parents != self.parents:
+                raise Review("ambiguous_revision")
             # Same-revision echoes must not replace the original evidence.
             if len(body) > len(self.report):
                 raise Review("ambiguous_report")
@@ -164,22 +250,25 @@ class Audit:
         if version in self.revisions:
             raise Fail("revision_mismatch")
         self.revisions.add(version)
-        self.version, self.report = version, body
+        self.version, self.parents, self.report = version, parents, body
         self.expected = "review"
 
     def receive_verdict(self, body):
-        verdict = re.match(r"(ACCEPT|REJECT)\b", opening(body))
+        header = verdict_opening(body[0])
+        verdict = re.match(r"(ACCEPT|REJECT)\b", header)
         if not verdict:
-            if re.search(r"\b(?:ACCEPT(?:ED)?|REJECT(?:ED)?)\b", opening(body), re.I):
+            if VERDICT_WORD.search(header) or VERDICT_HEADER.match(opening(body)):
                 raise Review("ambiguous_verdict")
             return
         if (re.search(r"[?？]|\b(?:if|unless|pending|conditional(?:ly)?|maybe|not|"
-                      r"blocked|accept(?:ed)?|reject(?:ed)?)\b",
-                      opening(body)[verdict.end():], re.I)
+                      r"blocked|accept(?:ed)?|reject(?:ed)?|provisional(?:ly)?|tentative(?:ly)?|"
+                      r"subject\s+to|assuming)\b",
+                      header[verdict.end():], re.I)
                 or any(re.match(r"(?:NOT\s+)?(?:ACCEPT(?:ED)?|REJECT(?:ED)?|BLOCKED)\b",
-                                s.lstrip("#*_- "), re.I) for s in body[1:])):
+                                verdict_opening(s), re.I) for s in body[1:])):
             raise Review("ambiguous_verdict")
-        if SHORT.search(opening(body)) or not SHA.search(opening(body)):
+        suffix = header[verdict.end():]
+        if SHORT.search(header) or not re.match(r"[\s*_`:：—–-]+" + SHA.pattern, suffix):
             raise Review("ambiguous_revision")
         accepted = verdict[1] == "ACCEPT"
         versions = hashes(body)
@@ -195,17 +284,24 @@ class Audit:
         self.expected = "assignment"
 
     def run(self, stage, lead, builder, reviewer):
-        recipient, task = direct(stage[0])
+        recipients, task = direct(stage[0])
+        recipient = recipient_of(recipients)
         if recipient != lead or not task or stage[0]["sender_id"] in (lead, builder, reviewer):
             raise Fail("invalid_dispatch")
         spec = lines(task)
         routes = {(lead, builder): "assignment", (builder, lead): "report",
                   (lead, reviewer): "review", (reviewer, lead): "verdict"}
-        for edge, body in deliveries(stage[1:], routes):
+        for edge, body in deliveries(stage[1:], routes, lead):
             if not body:
                 raise Review("invalid_message")
             if NOTICE.match(opening(body)):
-                if edge in ("report", "verdict") and self.report and hashes(body) - {self.version}:
+                if edge == "report" and self.report and hashes(body):
+                    summary = re.sub(r"^(?:summary|recap|duplicate|摘要)\s*[:：—–-]\s*", "",
+                                     opening(body), flags=re.I)
+                    version, parents = report_revision([summary, *body[1:]])
+                    if version != self.version or parents - self.parents:
+                        raise Review("ambiguous_revision")
+                if edge == "verdict" and self.report and hashes(body) - {self.version}:
                     raise Review("ambiguous_revision")
                 if edge == "verdict":
                     opposite = "REJECT" if self.accepted else "ACCEPT"
@@ -227,7 +323,7 @@ class Audit:
                 if self.expected != "review":
                     raise Fail("out_of_order")
                 extra = consume(body, spec, "missing_spec_line")
-                if hashes(extra) - {self.version}:
+                if hashes(extra) - ({self.version} | self.parents):
                     raise Fail("revision_mismatch")
                 consume(extra, self.report, "missing_report")
                 self.expected = "verdict"
