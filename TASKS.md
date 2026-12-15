@@ -10,8 +10,8 @@
 | F02 | 清然 | 5c00186 已审，知远补齐全量交接和停止优先级，文档通过 | docs/handoff.md | 给出三席交接协议，含一次审查驳回、修复、复验的消息示例和停止条件 |
 | F03 | 大肥鱼 | ce477b4 已验收：离线 24/24，Ubuntu 实机通过 | scripts/preflight.sh、tests/preflight_test.sh | 只读环境预检、离线故障测试，实测见首期交接 |
 | F04 | 猫猫 | 待接收 | docs/ideas.md | 一次短评：想三个常规测试容易漏的协作失败场景，再画一版让评委看懂返工过程的演示分镜 |
-| F05 | 知远 | toy S1、S2 通过，S3–S4 和导出待验证 | mandates/ | 编写通用三席指令，用 toy 验证双向交接、审查与导出检查，记录实际时间和调用量 |
+| F05 | 知远 | toy S1–S4 均通过，完整房间导出和提交检查待验证 | mandates/ | 编写通用三席指令，用 toy 验证双向交接、审查与导出检查，记录实际时间和调用量 |
 | F06 | 队长提供机器，知远验收 | 登录、模型、三席交接通过，待导出 | 运行机器 | 装机清单见 baseline；BAND Desktop 登录；三席 @handle 双向互通；共享结果路径可写；房间导出实测一次 |
 | F07 | 知远 | 通过：15 项测试、旧记录回放、新房间 S1 自然结束 | mandates/、scripts/、tests/（排除 F03 两文件） | 修复协调席重复调用，验证终止、预算与唯一最终报告，复跑 toy S1 |
 | F08 | 清然、知远联验 | 7b55a7f 已接入，21 项测试及两次 S1 回放通过 | scripts/delivery_card.py、scripts/check_delivery.py、tests/test_delivery.py | [工厂交付卡 v1](docs/f08-qingran.md)：区分已交付与测试全绿但流程阻塞 |
-| F09 | 知远 + 验收子代理 | S2 已验，S3 已派发，S4 待放行 | 子代理：scripts/check_delivery.py、tests/test_delivery.py；知远：运行保护、练习联验及记录 | [分阶段验收与接力](docs/toy-stages.md) |
+| F09 | 知远 + 验收子代理 | S3 → S4 自动接力完成，干净克隆四阶段隔离复测通过 | 子代理：scripts/check_delivery.py、tests/test_delivery.py；知远：运行保护、练习联验及记录 | [分阶段验收与接力](docs/toy-stages.md) |
