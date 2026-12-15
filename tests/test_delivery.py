@@ -19,7 +19,8 @@ class DeliveryTest(unittest.TestCase):
         self.add("lead", "FINAL ACCEPTED " + self.sha)
 
     def add(self, seat, text):
-        self.messages.append(dict(sender_type="User" if seat == "human" else "Agent",
+        self.messages.append(dict(id=f"msg-{len(self.messages)}",
+                                  sender_type="User" if seat == "human" else "Agent",
                                   sender_id=seat, content=text,
                                   inserted_at=f"2026-12-15T10:00:0{len(self.messages)}Z"))
 
@@ -56,6 +57,66 @@ class DeliveryTest(unittest.TestCase):
     def test_steering(self):
         self.add("human", "try again")
         self.assertRaises(ValueError, self.verify)
+
+    def check_window(self, dispatch_id, **metadata):
+        page = dict(messages=self.messages[::-1], has_more=False, page=1,
+                    total_pages=0, next_cursor=None)
+        page.update(metadata)
+        verify(page, self.report, "lead", "reviewer", self.sha, "1", dispatch_id)
+
+    def test_dispatch_window_excludes_other_stages(self):
+        self.add("human", "next stage")
+        self.add("reviewer", "ACCEPT " + self.sha)
+        self.add("lead", "FINAL ACCEPTED " + self.sha)
+        self.check_window("msg-0")
+        self.check_window("msg-3")
+        self.assertRaises(ValueError, self.verify)
+
+    def test_dispatch_requires_unique_human_id(self):
+        for target in ("", "unknown", "msg-1"):
+            with self.subTest(target=target):
+                self.assertRaises(ValueError, self.check_window, target)
+        self.messages[1]["id"] = "msg-0"
+        self.assertRaises(ValueError, self.check_window, "msg-0")
+
+    def test_dispatch_requires_complete_history(self):
+        for metadata in (dict(has_more=True), dict(page=2), dict(total_pages=2),
+                         dict(next_cursor="older")):
+            with self.subTest(metadata=metadata):
+                self.assertRaises(ValueError, self.check_window, "msg-0", **metadata)
+
+    def test_dispatch_cannot_borrow_review_or_final(self):
+        self.messages.pop()
+        self.add("human", "new dispatch")
+        self.add("lead", "FINAL ACCEPTED " + self.sha)
+        self.assertRaises(ValueError, self.check_window, "msg-0")
+        self.assertRaises(ValueError, self.check_window, "msg-2")
+
+    def test_dispatch_ambiguous_boundary(self):
+        self.messages[1]["inserted_at"] = self.messages[0]["inserted_at"]
+        self.assertRaises(ValueError, self.check_window, "msg-0")
+
+    def test_dispatch_duplicate_final(self):
+        self.add("lead", "FINAL ACCEPTED " + self.sha)
+        self.assertRaises(ValueError, self.check_window, "msg-0")
+
+    def test_handoff_quotes_verdict_format(self):
+        self.messages.pop()
+        self.messages.pop()
+        self.add("lead", "@[[builder]] ASSIGNMENT\nFINAL ACCEPTED or FINAL BLOCKED")
+        self.add("reviewer", "ACCEPT " + self.sha)
+        self.add("lead", " @[[reviewer]] @[[owner]]\n **FINAL ACCEPTED** stage-1 r1 " + self.sha)
+        self.check_window("msg-0")
+
+    def test_quoted_verdict_alone_is_not_a_final(self):
+        self.messages[-1]["content"] = "Example: FINAL ACCEPTED " + self.sha
+        self.assertRaises(ValueError, self.check_window, "msg-0")
+
+    def test_cli_dispatch_card(self):
+        self.add("human", "next dispatch")
+        code, card = self.run_cli("--dispatch-id", "msg-0", "--card", "984")
+        self.assertEqual(code, 0)
+        self.assertIn("已交付", card)
 
     def run_cli(self, *options, passed=8):
         self.report["checks"] = {"1": {"passed": passed, "collected": 8}}

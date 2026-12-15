@@ -41,6 +41,14 @@ class GuardTest(unittest.TestCase):
             self.db.execute("INSERT INTO message VALUES (?, ?)", (session, json.dumps(row)))
         self.assertEqual(usage(self.db, "one"), [("test", 1, 1, 100, 70)])
 
+    def test_usage_with_reused_binding(self):
+        self.db.execute("CREATE TABLE message(session_id TEXT, data TEXT, time_created INT)")
+        info = json.dumps(dict(role="assistant", modelID="test", finish="stop",
+                               tokens={"total": 10, "cache": {"read": 8}}))
+        for timestamp in (99, 100):
+            self.db.execute("INSERT INTO message VALUES ('one', ?, ?)", (info, timestamp))
+        self.assertEqual(usage(self.db, "one", 100), [("test", 1, 1, 10, 8)])
+
     @patch.object(guard, "jam", return_value="room=lab uuid=s room=other uuid=t")
     def test_never_stop_shared_seat(self, jam):
         guard.stop_all("lab", ["lead"], "test")

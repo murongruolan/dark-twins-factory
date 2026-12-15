@@ -16,7 +16,42 @@ class NotVerified(ValueError):
     """Only fixed, public-safe reasons may be shown on the card."""
 
 
-def verify(page, report, lead, reviewer, revision, stage):
+def timestamp(message):
+    # Python 3.10's fromisoformat does not accept Band's UTC suffix.
+    return datetime.fromisoformat(message["inserted_at"].replace("Z", "+00:00"))
+
+
+def dispatch_window(messages, dispatch_id):
+    matches = [i for i, m in enumerate(messages) if m.get("id") == dispatch_id]
+    if (not dispatch_id.strip() or len(matches) != 1
+            or messages[matches[0]]["sender_type"] != "User"):
+        raise NotVerified("派发 ID 必须唯一匹配一条人类消息")
+    start = matches[0]
+    end = next((i for i in range(start + 1, len(messages))
+                if messages[i]["sender_type"] == "User"), len(messages))
+    # A timestamp tie across a boundary could put a review in the wrong stage.
+    for i in (start, end):
+        if i == len(messages):
+            continue
+        for j in (i - 1, i + 1):
+            if 0 <= j < len(messages) and timestamp(messages[i]) == timestamp(messages[j]):
+                raise NotVerified("派发边界的消息时间有歧义")
+    return messages[start:end]
+
+
+def final_verdict(body):
+    # A handoff may quote the entire dispatch, including its final-report format.
+    # Only the opening verdict after Band mentions and Markdown is authoritative.
+    prefix = re.sub(r"^(?:@\[\[[^\]\r\n]+\]\]|[\s#*_~`>+-])+", "", body)
+    if not re.match(r"FINAL\s+(ACCEPTED|BLOCKED)\b", prefix):
+        return None
+    markers = re.findall(r"\bFINAL\s+(ACCEPTED|BLOCKED)\b", prefix)
+    if len(markers) != 1:
+        raise NotVerified("协调席重复发送最终报告")
+    return markers[0]
+
+
+def verify(page, report, lead, reviewer, revision, stage, dispatch_id=None):
     if page.get("has_more") is not False:
         raise NotVerified("房间记录不完整")
     if (report.get("revision") != revision or not re.fullmatch(r"[0-9a-f]{40}", revision)
@@ -24,7 +59,13 @@ def verify(page, report, lead, reviewer, revision, stage):
             or str(report.get("claimed_stage")) != stage
             or report.get("stages", {}).get(stage) != "pass"):
         raise NotVerified("隔离报告未通过或与目标阶段、版本不匹配")
-    msgs = sorted(page["messages"], key=lambda m: datetime.fromisoformat(m["inserted_at"]))
+    msgs = sorted(page["messages"], key=timestamp)
+    if dispatch_id is not None:
+        # Band's cursor API can return total_pages=0 even with messages.
+        if (page.get("next_cursor") or page.get("page", 1) != 1
+                or page.get("total_pages", 1) not in (0, 1)):
+            raise NotVerified("需要完整单页房间记录")
+        msgs = dispatch_window(msgs, dispatch_id)
     if (not msgs or msgs[0]["sender_type"] != "User" or lead == reviewer
             or sum(m["sender_type"] == "User" for m in msgs) != 1):
         raise NotVerified("需要单次人工派发和独立审查席")
@@ -39,12 +80,13 @@ def verify(page, report, lead, reviewer, revision, stage):
             reviewed = (revision in body and bool(re.search(r"\bACCEPT(?:ED)?\b", verdict))
                         and not re.search(r"\b(not|reject(?:ed)?|blocked)\b", verdict, re.I))
         if m["sender_id"] == lead:
-            markers = re.findall(r"\bFINAL\s+(ACCEPTED|BLOCKED)\b", body)
-            if "BLOCKED" in markers:
+            marker = final_verdict(body)
+            if marker == "BLOCKED":
                 raise NotVerified("协调席报告阻塞")
-            if markers and (not reviewed or revision not in body):
+            if marker and (not reviewed or revision not in body):
                 raise NotVerified("缺少同一版本的独立验收或最终版本号")
-            finals.extend(markers)
+            if marker:
+                finals.append(marker)
     if finals != ["ACCEPTED"]:
         raise NotVerified("协调席重复发送最终报告" if finals else "协调席未发最终报告")
 
@@ -56,6 +98,7 @@ def main():
     parser.add_argument("reviewer")
     parser.add_argument("revision")
     parser.add_argument("stage")
+    parser.add_argument("--dispatch-id", help="human message ID starting the stage on a complete text page")
     parser.add_argument("--card", type=int, metavar="ELAPSED_SECONDS",
                         help="render Markdown using the measured run duration in seconds")
     args = parser.parse_args()
@@ -71,7 +114,8 @@ def main():
             passed, total = counts["passed"], counts["collected"]
             if type(passed) is not int or type(total) is not int or not 0 <= passed <= total:
                 sys.exit("NOT VERIFIED: invalid test counts")
-        verify(json.load(sys.stdin), report, args.lead, args.reviewer, args.revision, args.stage)
+        verify(json.load(sys.stdin), report, args.lead, args.reviewer, args.revision, args.stage,
+               args.dispatch_id)
     except NotVerified as error:
         reason = str(error)
     except (ValueError, KeyError, TypeError, OSError, AttributeError):
