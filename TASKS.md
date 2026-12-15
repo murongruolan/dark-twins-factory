@@ -8,7 +8,7 @@
 | --- | --- | --- | --- |
 | F10 | 知远 | 初检 3 项缺失，待完整房间导出 | 独立 toy 验收副本及 docs/submission-rehearsal.md；补齐 README、FACTORY、usage 和原始房间证据，干净克隆复跑官方检查，记录退出码与未验证项 |
 | F11 | 大肥鱼 | 可立即开工，待转达 | [交接证据审计器](docs/f11-handoff-audit.md)；独占 scripts/audit_handoff.py、tests/test_audit_handoff.py |
-| F12 | 清然 | 可立即开工，待转达 | [四阶段总览卡](docs/f12-summary-card.md)；独占 scripts/summary_card.py，联验由知远负责 |
+| F12 | 清然、知远联验 | 7103d96 已接入，真实 4/4 与模拟阻塞 1/4 回放通过 | [四阶段总览卡](docs/f12-summary-card.md)；scripts/summary_card.py、scripts/delivery_summary.py、tests/test_summary_card.py |
 
 **本轮通过条件**：官方检查结果可复现；F11 对四次真实派发逐次给出可核对结论，缺证据时不报通过；F12 同时覆盖完整交付和中途阻塞。F04 猫猫的创意评审等到有可展示的交付材料再安排。
 
