@@ -4,6 +4,8 @@
 
 | 编号 | 负责人 | 状态 | 范围 |
 | --- | --- | --- | --- |
+| F16 | 知远 | 已启动三席库存预留练习，待终报；首次派工保留实体差异但多带原路由前缀 | [独立练习规格](drills/stock/SPEC.md)、candidates/v3 |
+| F15 | 知远 | 单席 XML 传输回显逐字符一致，完成跨会话用量核对 | [联验及用量](docs/f15-transport.md)、scripts/practice_usage.py |
 | F14 | 知远 | [V2 三席联演](docs/f14-booking.md) 自主修复通过，交接原文审计失败 | 候选版暂不晋级；下一轮检查转义、回执和首行裁决 |
 | F13 | 知远 | [两轮校准](docs/reviewer-calibration.md) 共 4 次正确判定、1 次权限阻塞，已接续 F14 | drills/booking、tests/test_booking_drill.py、candidates/v2/reviewer.md |
 | F04 | 猫猫、知远联验 | 85e5408 已接收，离线冷启动通过，断网反馈缺失 | [原稿](docs/ideas.md) · [实测与分镜修正](docs/f04-design-review.md) · scripts/toy_visual_check.py |
