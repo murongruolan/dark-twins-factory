@@ -1,0 +1,202 @@
+"""Synthetic Band text pages only; exercise the public, redacted CLI."""
+import json
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+A = "0123456789abcdef0123456789abcdef01234567"
+B = "b" * 40
+SPEC = "Build a widget.\n\nKeep it blue."
+ARGS = ["--dispatch-id", "D", "--lead", "L", "--builder", "B", "--reviewer", "R"]
+
+
+def cycle(sha=A, verdict="ACCEPT", spec=SPEC, report=None):
+    report = report or "Built " + sha
+    handoff = spec.replace("\n\n", "\nSPEC\n")
+    return [("L", "@[[B]] Implement.\n" + handoff),
+            ("B", "@[[L]] " + report),
+            ("L", "@[[R]] Review.\n" + spec.replace("\n\n", "\n") + "\n" + report),
+            ("R", f"@[[L]] {verdict} {sha}")]
+
+
+def page(events, spec=SPEC):
+    rows = [("U", "@[[L]] " + spec), *events]
+    messages = [dict(id=f"m{i}" if i else "D", sender_type="User" if s == "U" else "Agent",
+                     sender_id=s, inserted_at=f"2026-12-16T00:00:{i+1:02d}Z", content=text)
+                for i, (s, text) in enumerate(rows)]
+    return dict(has_more=False, page=1, total_pages=0, next_cursor=None, messages=messages)
+
+
+class HandoffTest(unittest.TestCase):
+    def check(self, data, status="pass", rounds=1, reason=None, args=ARGS):
+        raw = data if isinstance(data, bytes) else json.dumps(data, ensure_ascii=False).encode()
+        result = subprocess.run([sys.executable, "-m", "scripts.audit_handoff", *args],
+                                input=raw, cwd=ROOT, capture_output=True, timeout=15)
+        self.assertEqual(result.stderr, b"")
+        self.assertEqual(result.returncode, {"pass": 0, "fail": 1, "review": 2}[status])
+        self.assertEqual(json.loads(result.stdout), dict(status=status, rounds=rounds,
+                                                         reasons=[reason] if reason else []))
+
+    def test_example_and_reverse_page(self):
+        data = page(cycle())
+        self.check(data)
+        data["messages"].reverse()
+        data["messages"][0]["irrelevant"] = {"extra": 42}
+        self.check(dict(data, total_pages=1))
+
+    def test_stage_isolation(self):
+        data = page(cycle(A, "REJECT") + [("U", "@[[L]] " + SPEC)] + cycle(B))
+        self.check(data, "fail", 1, "rejected")
+        self.check(data, args=["--dispatch-id", "m5", *ARGS[2:]])
+        self.check(page(cycle()[:3] + [("U", "@[[L]] other"), cycle()[-1]]),
+                   "fail", 0, "missing_verdict")
+
+    def test_incomplete_page(self):
+        for meta in (dict(has_more=True), dict(has_more=0), dict(page=2), dict(page=True),
+                     dict(total_pages=2), dict(next_cursor="PRIVATE")):
+            with self.subTest(meta=meta):
+                self.check(dict(page(cycle()), **meta), "review", 0, "incomplete_page")
+
+    def test_invalid_identity_and_time(self):
+        self.check(page(cycle()), "review", 0, "invalid_seats", ARGS[:-1] + ["B"])
+        self.check(page(cycle()), "review", 0, "invalid_dispatch", ["--dispatch-id", "m1", *ARGS[2:]])
+        for pos, fields, reason in (
+                (1, {"id": "D"}, "duplicate_id"),
+                (3, {"id": "m1"}, "duplicate_id"),
+                (1, {"sender_id": 4}, "invalid_message"),
+                (1, {"inserted_at": "yesterday"}, "invalid_message"),
+                (1, {"inserted_at": "2026-12-16T00:00:01Z"}, "invalid_dispatch"),
+                (4, {"inserted_at": "2026-12-16T01:00:04+01:00"}, "ambiguous_order")):
+            data = page(cycle())
+            data["messages"][pos].update(fields)
+            self.check(data, "review", 0, reason)
+
+    def test_quote_is_not_direct_and_display_name_is_not_sender(self):
+        for index, reason in ((0, "invalid_dispatch"), (1, "out_of_order"),
+                              (2, "out_of_order"), (3, "out_of_order"), (4, "missing_verdict")):
+            data = page(cycle())
+            data["messages"][index]["content"] = "Example:\n" + data["messages"][index]["content"]
+            self.check(data, "fail", 0, reason)
+        data = page(cycle())
+        data["messages"][-1].update(sender_id="other", display_name="R")
+        self.check(data, "fail", 0, "missing_verdict")
+
+    def test_notice_is_not_a_handoff(self):
+        notice = ("L", "@[[B]] STATUS: waiting\n" + SPEC)
+        self.check(page([notice] + cycle()))
+        self.check(page([notice] + cycle()[1:]), "fail", 0, "out_of_order")
+        self.check(page(cycle()[:2] + [("L", "@[[R]] FYI\n" + SPEC + "\nBuilt " + A),
+                                       cycle()[-1]]), "fail", 0, "out_of_order")
+
+    def test_repeated_spec_order_case_and_whitespace(self):
+        spec = "One\nRepeat\nTwo\nRepeat"
+        events = cycle(spec=spec)
+        events[0] = ("L", "@[[B]] One  \r\n Repeat\r\n\r\nTITLE\r\nTwo\n Repeat ")
+        self.check(page(events, spec))
+        for i in (0, 2):
+            for bad in ("One\nRepeat\nTwo", "One\nRepeat\nRepeat\nTwo", spec.lower()):
+                events = cycle(spec=spec)
+                events[i] = ("L", events[i][1].replace(spec, bad))
+                self.check(page(events, spec), "fail", 0, "missing_spec_line")
+
+    def test_no_double_spending_spec_lines_for_report(self):
+        report = "Keep it blue.\nBuilt " + A
+        events = cycle(report=report)
+        self.check(page(events))
+        events[2] = cycle()[2]
+        self.check(page(events), "fail", 0, "missing_report")
+
+    def test_complete_parts_on_both_delegations(self):
+        events = [("L", "@[[B]] 1/2 Implement.\nBuild a widget."),
+                  ("L", "@[[B]] 2/2 Keep it blue."), cycle()[1],
+                  ("L", "@[[R]] [Part 1/2]\n" + SPEC),
+                  ("L", "@[[R]] [Part 2/2]\nBuilt " + A), cycle()[-1]]
+        self.check(page(events))
+
+    def test_bad_parts_need_review_even_if_first_contains_everything(self):
+        one = ("L", "@[[B]] (1/2) " + SPEC)
+        two = ("L", "@[[B]] (2/2) End.")
+        for parts in ([one], [two, one], [one, one, two], [one, two, two],
+                      [one, ("L", "@[[R]] (2/2) End.")],
+                      [one, ("X", "@[[B]] (2/2) End.")],
+                      [one, ("B", "@[[L]] Received."), two],
+                      [one, ("L", "@[[B]] (2/3) End.")]):
+            self.check(page(parts + cycle()[1:]), "review", 0, "ambiguous_parts")
+
+    def test_wrong_revision_and_non_hash(self):
+        for index in (2, 3):
+            events = cycle()
+            events[index] = cycle(B)[index]
+            self.check(page(events), "fail", 0, "revision_mismatch")
+        for invalid in (A[:12], A + "a", "x" + A):
+            self.check(page(cycle(invalid)), "fail", 0, "out_of_order")
+
+    def test_verdict_must_follow_submission_and_review_request(self):
+        assign, report, review, verdict = cycle()
+        for wrong in ([assign, verdict, report, review], [assign, review, report, verdict],
+                      [assign, report, verdict, review]):
+            self.check(page(wrong), "fail", 0, "out_of_order")
+        for bad in ("NOT ACCEPT ", "ACCEPT or REJECT ", "ACCEPT? ", "ACCEPT pending "):
+            self.check(page(cycle()[:-1] + [("R", "@[[L]] " + bad + A)]),
+                       "review", 0, "ambiguous_verdict")
+
+    def test_rejection_requires_fresh_handoff_revision_and_verdict(self):
+        rejected = cycle(A, "REJECT")
+        self.check(page(rejected + cycle(B)), rounds=2)
+        self.check(page(rejected + cycle()), "fail", 1, "revision_mismatch")
+        self.check(page(rejected + cycle(B)[1:]), "fail", 1, "out_of_order")
+        self.check(page(cycle() + cycle(B)[:-1]), "fail", 1, "missing_verdict")
+        self.check(page(rejected + cycle(B)[:-1] + [cycle()[-1]]), "fail", 1, "revision_mismatch")
+
+    def test_duplicate_summary_cannot_replace_the_full_report(self):
+        events = cycle(report="Built " + A + "\nchecks 8/8\nno gaps")
+        echo = ("B", "@[[L]] Built " + A)
+        self.check(page(events[:2] + [echo] + events[2:] + [echo]))
+        self.check(page(events[:2] + [echo] + cycle()[2:]), "fail", 0, "missing_report")
+
+    def test_contradictory_verdict_and_misplaced_parts(self):
+        events = cycle()
+        self.check(page(events + [events[-1]]))
+        for suffix, reason in (("\nREJECT " + A, "ambiguous_verdict"),
+                               ("\nPart 1/2", "ambiguous_parts")):
+            self.check(page(events[:-1] + [("R", events[-1][1] + suffix)]), "review", 0, reason)
+
+    def test_negative_handoffs_and_work_in_progress_are_not_evidence(self):
+        data = page(cycle())
+        data["messages"][1]["content"] = "@[[B]] Do not implement.\n" + SPEC
+        self.check(data, "review", 0, "ambiguous_handoff")
+        self.check(page(cycle(report="Still working, base " + A)), "fail", 0, "out_of_order")
+        self.check(page(cycle(report="Built " + A + ", checks 8/8")))
+        self.check(page([("B", " ")] + cycle()), "review", 0, "invalid_message")
+
+    def test_ambiguous_review_and_report_versions(self):
+        for suffix in (" " + B[:9] + "\nBase " + A, "\nExample: Built " + A):
+            self.check(page(cycle()[:-1] + [("R", "@[[L]] ACCEPT" + suffix)]),
+                       "review", 0, "ambiguous_revision")
+        self.check(page(cycle(report="Built " + B[:10] + "\nBase " + A)),
+                   "review", 0, "ambiguous_revision")
+        extra = ("B", "@[[L]] Built " + A + "\nAdditional evidence")
+        self.check(page(cycle()[:2] + [extra] + cycle()[2:]), "review", 0, "ambiguous_report")
+
+    def test_conflicting_summaries_need_review(self):
+        for who, msg, reason in (("B", "Summary: Built " + B, "ambiguous_revision"),
+                                 ("R", "Summary: REJECT " + A, "ambiguous_verdict"),
+                                 ("R", "REJECTED " + A, "ambiguous_verdict")):
+            self.check(page(cycle() + [(who, "@[[L]] " + msg)]), "review", 1, reason)
+        self.check(page(cycle() + [("R", "@[[L]] Summary: ACCEPT " + A)]))
+
+    def test_redaction_including_usage_and_bad_json(self):
+        secret = "PRIVATE-token /path/to/key"
+        self.check(page(cycle(report=secret + "\n" + A), secret), "fail", 0, "missing_spec_line")
+        self.check(page(cycle()), "review", 0, "invalid_arguments", ARGS + [secret])
+        for raw in (b'{"data":"PRIVATE"', b"\xffPRIVATE"):
+            self.check(raw, "review", 0, "invalid_input")
+        for raw in (b'{"PRIVATE":1,"PRIVATE":2}', b'{"PRIVATE":NaN}'):
+            self.check(raw, "review", 0, "invalid_json")
+
+
+if __name__ == "__main__":
+    unittest.main()
