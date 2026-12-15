@@ -22,7 +22,19 @@
 
 ## 运行机器
 
-队长提供，创建后确认配置再登记。席位所用编码工具在该机上配置模型接入，凭证不进任何仓库。
+队长本地局域网机器，2026-12-15 就绪：Ubuntu 24.04.5 LTS Desktop，4 vCPU（宿主 AMD Ryzen 5 5600H），内存 7.7 GiB（可用约 6.4 GiB，Swap 4 GiB），磁盘 40 GiB（可用约 27 GiB）。局域网地址不入库。
+
+装机与验收清单（知远执行，清然远程审查）：
+
+- [ ] Python 3.12+、Git 可用
+- [ ] Docker 引擎安装并运行，当前用户可执行 docker 命令
+- [ ] 官方题包克隆，harness 依赖与 Playwright Chromium 安装完成
+- [ ] BAND Desktop Linux 版安装（.deb 两包同装，不用 AppImage），队长账号登录
+- [ ] 三席编码工具安装并配置模型接入，凭证不进任何仓库
+- [ ] 三席 @handle 双向互通实测，共享结果路径可写
+- [ ] 房间导出（Download full session）实测一次，确认 room.json 形态
+
+磁盘可用约 27 GiB，Docker 镜像与浏览器依赖会吃掉数 GiB，toy 与正式运行期间注意清理无用镜像，不要让磁盘先满。
 
 ## 本机初查
 
