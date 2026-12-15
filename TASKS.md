@@ -4,7 +4,8 @@
 
 | 编号 | 负责人 | 状态 | 范围 |
 | --- | --- | --- | --- |
-| F13 | 知远 | [两轮校准](docs/reviewer-calibration.md) 共 4 次正确判定、1 次权限阻塞，待 BAND 联验 | drills/booking、tests/test_booking_drill.py、candidates/v2/reviewer.md |
+| F14 | 知远 | [V2 三席联演](docs/f14-booking.md) 自主修复通过，交接原文审计失败 | 候选版暂不晋级；下一轮检查转义、回执和首行裁决 |
+| F13 | 知远 | [两轮校准](docs/reviewer-calibration.md) 共 4 次正确判定、1 次权限阻塞，已接续 F14 | drills/booking、tests/test_booking_drill.py、candidates/v2/reviewer.md |
 | F04 | 猫猫、知远联验 | 85e5408 已接收，离线冷启动通过，断网反馈缺失 | [原稿](docs/ideas.md) · [实测与分镜修正](docs/f04-design-review.md) · scripts/toy_visual_check.py |
 
 ## 第二轮：交付证据与提交预演（2026-12-16）

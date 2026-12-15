@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 
 from drills.booking.prepare import build
+from drills.booking.verify_delivery import verify
 
 
 def load_calendar(folder, control):
@@ -15,6 +16,12 @@ def load_calendar(folder, control):
 
 
 class CalibrationTest(unittest.TestCase):
+    def test_delivery_oracle(self):
+        with tempfile.TemporaryDirectory() as root:
+            with self.assertRaises(AssertionError):
+                verify(load_calendar(Path(root) / "baseline", False))
+            self.assertEqual(verify(load_calendar(Path(root) / "control", True)), 10000)
+
     def test_isolated_probes(self):
         with tempfile.TemporaryDirectory() as root:
             for control in (False, True):
