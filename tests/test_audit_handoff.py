@@ -9,6 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 A = "0123456789abcdef0123456789abcdef01234567"
 B = "b" * 40
+C = "c" * 40
 SPEC = "Build a widget.\n\nKeep it blue."
 ARGS = ["--dispatch-id", "D", "--lead", "L", "--builder", "B", "--reviewer", "R"]
 
@@ -261,6 +262,64 @@ class HandoffTest(unittest.TestCase):
                    "review", 1, "ambiguous_recipient")
         self.check(page(events + [("L", "@[[R]] Example: FINAL ACCEPTED " + A)]),
                    "fail", 1, "out_of_order")
+
+    def test_r2_numbered_commit_with_parent_in_the_same_line(self):
+        report = "**1. Commit:** " + A + " (parent " + B + ", history preserved)\nChecks passed."
+        self.check(page(cycle(report=report)))
+        self.check(page(cycle(report=report.replace("parent " + B, "parent " + B + ", " + C))),
+                   "review", 0, "ambiguous_revision")
+        self.check(page(cycle(report=report.replace("parent ", "reference "))),
+                   "review", 0, "ambiguous_revision")
+        self.check(page(cycle(report=report.replace(B, B + "b"))),
+                   "review", 0, "ambiguous_revision")
+        self.check(page(cycle(report=report.replace(")", ""))),
+                   "review", 0, "ambiguous_revision")
+
+    def test_r2_baseline_repeat_and_summary_do_not_replace_primary_report(self):
+        report = ("Implementation report\nCOMMIT: " + A + "\nPARENT: " + B
+                  + "\n1. Baseline: git rev-parse HEAD -> " + B + "; clean"
+                  + "\nChecks passed.\nStopping here.")
+        assign, submit, review, verdict = cycle(report=report)
+        echo = ("B", "@[[L]] - Commit " + A + " (parent " + B[:9] + "...)")
+        self.check(page([assign, submit, echo, review, verdict, echo]))
+        self.check(page(cycle(report=report.replace(" -> " + B, " -> " + C))),
+                   "review", 0, "ambiguous_revision")
+        self.check(page(cycle(report=report.replace("\nPARENT: " + B, ""))),
+                   "review", 0, "ambiguous_revision")
+        for new_echo in (echo[1].replace(B[:9], C[:9]), echo[1].replace("parent ", ""),
+                         echo[1].replace("parent ", "current "),
+                         echo[1].replace("parent ", "possibly parent "),
+                         echo[1].replace("...)", " or " + C[:9] + "...)"),
+                         echo[1].replace(A, A[:9]), echo[1].replace(B[:9], B[:5])):
+            self.check(page([assign, submit, ("B", new_echo), review, verdict]),
+                       "review", 0, "ambiguous_revision")
+        final = ("L", "@[[R]] @[[U]] FINAL ACCEPTED " + A)
+        for cut in (("Implementation report\n",), ("\nStopping here.",),
+                    ("Implementation report\n", "\nStopping here.")):
+            broken = review[1]
+            for line in cut:
+                broken = broken.replace(line, "")
+            self.check(page([assign, submit, echo, ("L", broken), verdict, final]),
+                       "fail", 0, "missing_report")
+        self.check(page([assign, submit, echo, cycle()[2], verdict]),
+                   "fail", 0, "missing_report")
+
+    def test_r2_review_target_and_parent_are_distinct(self):
+        events = cycle(report="COMMIT: " + A + "\nPARENT: " + B)
+        good = "@[[L]] ACCEPT " + A + "\nParent commit: " + B
+        self.check(page(events[:-1] + [("R", good), ("R", good)]))
+        self.check(page(events[:-1] + [("R", good.replace("\nParent commit: ", " (parent ") + ")")]))
+        for bad in (good.replace(A, B), good.replace(A, C), good.replace(B, C),
+                    good.replace("Parent commit:", "Also mentioned:"),
+                    good.replace("Parent commit:", "Revision reviewed:"),
+                    good.replace("Parent commit: " + B, "Parent: " + A),
+                    good.replace(B, B + "b")):
+            self.check(page(events[:-1] + [("R", bad)]), "fail", 0, "revision_mismatch")
+        self.check(page(events[:-1] + [("R", "@[[L]] ACCEPT\nRevision reviewed: " + A
+                                       + "\nParent commit: " + B)]),
+                   "review", 0, "ambiguous_revision")
+        self.check(page(events[:-1] + [("R", good + "\nREJECT " + A)]),
+                   "review", 0, "ambiguous_verdict")
 
     def test_redaction_including_usage_and_bad_json(self):
         secret = "PRIVATE-token /path/to/key"

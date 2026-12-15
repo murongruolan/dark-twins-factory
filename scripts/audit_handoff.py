@@ -18,9 +18,10 @@ class Fail(Exception):
 
 MENTION = re.compile(r"@\[\[([^\[\]\s]+)\]\]")
 SHA = re.compile(r"\b[0-9a-fA-F]{40}\b")
+HEX_REF = re.compile(r"\b[0-9a-fA-F]+\b")
 TIME = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}"
                   r"(?:\.[0-9]+)?(?:Z|[+-][0-9]{2}:[0-5][0-9])")
-SHORT = re.compile(r"\b(?:built|commit|sha|revision|accept|reject)[\s:#*=-]+[0-9a-f]{7,39}\b", re.I)
+SHORT = re.compile(r"\b(?:built|commit|sha|revision|parent|accept|reject)[\s:#*=-]+[0-9a-f]{7,39}\b", re.I)
 NOTICE = re.compile(r"(?:status|progress|update(?=\s*[:：\]]|$)|notice|ack|received|FYI|waiting|"
                     r"in progress|still working|working on|summary|recap|duplicate)\b|"
                     r"状态|进度|通知|收到|已收到|摘要|正在|请等待", re.I)
@@ -45,7 +46,11 @@ PARENT = re.compile(r"(?:parent|base|baseline)(?:\s+(?:commit|revision|sha|hash)
 CURRENT = re.compile(r"(?:(?:current|new|head|submitted|implementation)\s+)?"
                      r"(?:commit|revision|sha|hash|built|head)(?:\s+(?:sha|hash))?"
                      r"\s*[:：=]?\s*$|(?:当前提交|新提交|当前版本|提交)\s*[:：=]?\s*$", re.I)
-LABEL_BULLET = re.compile(r"^\s*(?:(?:[-+]\s+)|(?:#{1,6}\s+))?")
+LABEL_BULLET = re.compile(r"^\s*(?:[-+]\s+|#{1,6}\s+|[0-9]+[.)]\s+)?")
+BASELINE_CHECK = re.compile(r"(?:verified\s+)?baseline\s*[:：]\s*"
+                            r"git\s+rev-parse\s+HEAD\s*(?:->|→|=)\s*", re.I)
+TARGET = re.compile(r"[\s*_\x60:：—–-]+(" + SHA.pattern + r")")
+SUMMARY_LABEL = re.compile(r"^(?:summary|recap|duplicate|摘要)\s*[:：—–-]\s*", re.I)
 
 
 def identifier(value):
@@ -173,42 +178,72 @@ def opening(body):
     return body[0].lstrip("#*_- [【") if body else ""
 
 
-def report_revision(body):
-    # Interpret labels only in the report, never in the dispatcher text or a
-    # summary copied by the coordinator. Keep the untouched lines for comparison.
-    versions = hashes(body)
-    if not versions:
-        return None, set()
-    if any(SHORT.search(line) for line in body):
-        raise Review("ambiguous_revision")
-    current, parents, unlabeled, unquoted = set(), set(), set(), set()
+def unquoted(body):
+    """Only original report lines can establish roles, never an example or quote."""
     fence = None
     for line in body:
-        # A fenced example or quoted message is not an authoritative report field.
         delimiter = FENCE.fullmatch(line)
         if fence:
             if (delimiter and delimiter[1][0] == fence[0] and len(delimiter[1]) >= len(fence)
                     and not delimiter[2].strip()):
                 fence = None
-            continue
-        if delimiter:
+        elif delimiter:
             fence = delimiter[1]
+        elif not line.startswith(">"):
+            yield line
+    if fence:
+        raise Review("ambiguous_revision")
+
+
+def references(body):
+    """Read full or abbreviated IDs with local role labels; never infer a role by order."""
+    for line in unquoted(body):
+        plain = LABEL_BULLET.sub("", re.sub(r"[*_\x60]", "", line), count=1)
+        for match in HEX_REF.finditer(plain):
+            # A new field may follow a semicolon/comma or open a parenthetical.
+            prefix = re.split(r"[;；|,，(（]", plain[:match.start()])[-1].strip()
+            if PARENT.fullmatch(prefix):
+                role = "parent"
+            elif CURRENT.fullmatch(prefix):
+                role = "current"
+            elif BASELINE_CHECK.fullmatch(prefix):
+                role = "baseline"
+            else:
+                role = None
+            # Don't treat a label as parenthetical evidence if the group doesn't close.
+            fragment = plain[:match.start()]
+            for left, right in (("(", ")"), ("（", "）")):
+                if (fragment.rfind(left) > fragment.rfind(right)
+                        and right not in plain[match.end():]):
+                    role = None
+            if role or len(match[0]) >= 7:
+                yield match[0].lower(), role
+
+
+def report_revision(body):
+    versions = hashes(body)
+    if not versions:
+        return None, set()
+    current, parents, unlabeled, full = set(), set(), set(), set()
+    suspicious_short = any(SHORT.search(line) for line in body)
+    for token, role in references(body):
+        if len(token) != 40:
+            if role or (len(token) < 40 and suspicious_short):
+                raise Review("ambiguous_revision")
             continue
-        if line.startswith(">"):
-            continue
-        unquoted.update(hashes([line]))
-        plain = re.sub(r"[*_\x60]", "", line)
-        for statement in re.split(r"[;；|,，]", plain):
-            for match in SHA.finditer(statement):
-                prefix = LABEL_BULLET.sub("", statement[:match.start()], count=1)
-                if PARENT.fullmatch(prefix.strip()):
-                    bucket = parents
-                elif CURRENT.fullmatch(prefix.strip()):
-                    bucket = current
-                else:
-                    bucket = unlabeled
-                bucket.add(match[0].lower())
-    if fence or not unquoted:
+        if token not in versions:
+            raise Review("ambiguous_revision")
+        full.add(token)
+        if role == "current":
+            current.add(token)
+        elif role == "parent":
+            parents.add(token)
+        elif role == "baseline":
+            if token not in parents:
+                raise Review("ambiguous_revision")
+        else:
+            unlabeled.add(token)
+    if not full:
         raise Review("ambiguous_revision")
     if not parents and len(versions) == 1:
         return versions.pop(), parents  # Existing single-commit reports.
@@ -216,6 +251,33 @@ def report_revision(body):
             or unlabeled or versions != current | parents):
         raise Review("ambiguous_revision")
     return current.pop(), parents
+
+
+def check_summary(body, version, parents):
+    """Check claims against primary evidence without updating that evidence."""
+    refs = list(references(body))
+    if not hashes(body) and not any(role for _, role in refs):
+        return
+    known = {version} | parents
+    seen, current = set(), False
+    for token, role in refs:
+        if len(token) != 40 and (role != "parent" or not 7 <= len(token) < 40):
+            raise Review("ambiguous_revision")
+        matches = {sha for sha in known if sha.startswith(token)}
+        if len(matches) != 1:
+            raise Review("ambiguous_revision")
+        value = matches.pop()
+        if role in ("parent", "baseline"):
+            if value not in parents:
+                raise Review("ambiguous_revision")
+        elif value != version:
+            raise Review("ambiguous_revision")
+        else:
+            current = True
+        if len(token) == 40:
+            seen.add(token)
+    if not current or hashes(body) - seen:
+        raise Review("ambiguous_revision")
 
 
 def verdict_opening(line):
@@ -235,15 +297,18 @@ class Audit:
         self.report = None
 
     def receive_report(self, body):
+        if self.report:
+            if (self.expected == "assignment" and not self.accepted
+                    and any(role == "current" and len(token) == 40 and token != self.version
+                            for token, role in references(body))):
+                raise Fail("out_of_order")
+            check_summary(body, self.version, self.parents)
+            # Same-revision echoes must not replace the original evidence.
+            if hashes(body) and len(body) > len(self.report):
+                raise Review("ambiguous_report")
+            return
         version, parents = report_revision(body)
         if not version:
-            return
-        if self.report and version == self.version:
-            if parents and parents != self.parents:
-                raise Review("ambiguous_revision")
-            # Same-revision echoes must not replace the original evidence.
-            if len(body) > len(self.report):
-                raise Review("ambiguous_report")
             return
         if self.expected != "report":
             raise Fail("out_of_order")
@@ -268,17 +333,33 @@ class Audit:
                                 verdict_opening(s), re.I) for s in body[1:])):
             raise Review("ambiguous_verdict")
         suffix = header[verdict.end():]
-        if SHORT.search(header) or not re.match(r"[\s*_`:：—–-]+" + SHA.pattern, suffix):
+        target = TARGET.match(suffix)
+        if not target:
             raise Review("ambiguous_revision")
+        revision = target[1].lower()
         accepted = verdict[1] == "ACCEPT"
-        versions = hashes(body)
-        if (self.expected == "assignment" and self.rounds and accepted == self.accepted
-                and versions == {self.version}):
-            return  # A repeated decision is not another review.
-        if self.expected != "verdict":
+        duplicate = self.expected == "assignment" and self.rounds and accepted == self.accepted
+        if self.expected != "verdict" and not duplicate:
             raise Fail("out_of_order")
-        if versions != {self.version}:
+        if revision != self.version or hashes(body) - ({self.version} | self.parents):
             raise Fail("revision_mismatch")
+        # The exact first-line target is authoritative. Any additional parent
+        # mention needs a role label and must match the implementation report.
+        tail = [suffix[target.start(1):], *body[1:]]
+        referenced = {revision}
+        for token, role in references(tail):
+            if role in ("parent", "baseline"):
+                if token not in self.parents:
+                    raise Fail("revision_mismatch")
+            elif (role or len(token) == 40) and token != revision:
+                raise Fail("revision_mismatch")
+            elif len(token) < 40 and any(parent.startswith(token) for parent in self.parents):
+                raise Review("ambiguous_revision")
+            referenced.add(token)
+        if hashes(body) - referenced:
+            raise Review("ambiguous_revision")
+        if duplicate:
+            return  # A repeated decision is not another review.
         self.rounds += 1
         self.accepted = accepted
         self.expected = "assignment"
@@ -295,12 +376,9 @@ class Audit:
             if not body:
                 raise Review("invalid_message")
             if NOTICE.match(opening(body)):
-                if edge == "report" and self.report and hashes(body):
-                    summary = re.sub(r"^(?:summary|recap|duplicate|摘要)\s*[:：—–-]\s*", "",
-                                     opening(body), flags=re.I)
-                    version, parents = report_revision([summary, *body[1:]])
-                    if version != self.version or parents - self.parents:
-                        raise Review("ambiguous_revision")
+                if edge == "report" and self.report:
+                    summary = SUMMARY_LABEL.sub("", opening(body))
+                    check_summary([summary, *body[1:]], self.version, self.parents)
                 if edge == "verdict" and self.report and hashes(body) - {self.version}:
                     raise Review("ambiguous_revision")
                 if edge == "verdict":
