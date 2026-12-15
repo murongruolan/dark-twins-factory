@@ -51,6 +51,32 @@ BASELINE_CHECK = re.compile(r"(?:verified\s+)?baseline\s*[:：]\s*"
                             r"git\s+rev-parse\s+HEAD\s*(?:->|→|=)\s*", re.I)
 TARGET = re.compile(r"[\s*_\x60:：—–-]+(" + SHA.pattern + r")")
 SUMMARY_LABEL = re.compile(r"^(?:summary|recap|duplicate|摘要)\s*[:：—–-]\s*", re.I)
+RECEIPT_REPORT = re.compile(
+    r"(?:(?:status|progress(?: receipt)?|receipt)\s*[:：\]—–-]\s*)?"
+    r"(?:(?:the )?(?:(?:implementation|builder) report|submission)"
+    r"(?: for (?:revision )?r[0-9]+)?\s+(?:is|was|has been)\s+(?:validated|verified|checked)"
+    r"|(?:I|we)\s+(?:validated|verified|checked)\s+(?:the )?"
+    r"(?:(?:implementation|builder) report|submission)(?: for (?:revision )?r[0-9]+)?)"
+    r"(?: against (?:the )?(?:repo(?:sitory)?|checkout))?\s*", re.I)
+RECEIPT_REVISIONS = re.compile(
+    r"\(\s*(?:current\s+)?(?:commit|revision)\s*[:：]?\s+(" + SHA.pattern + r")"
+    r"\s*(?:\bon\b|[,;])\s*(?:base|parent)(?:\s+(?:commit|revision))?\s*[:：]?\s+("
+    + SHA.pattern + r")\s*\)", re.I)
+RECEIPT_HANDOFF = re.compile(
+    r"(?:\s*[.;,]\s*|\s+)(?:and\s+)?"
+    r"(?:(?:the )?same (?:revision|commit|submission)\s+(?:has been|was|is)\s+"
+    r"(?:handed off|sent|submitted)|(?:I|we)\s+(?:handed off|sent|submitted)"
+    r"\s+(?:the )?same (?:revision|commit|submission))"
+    r"\s+for\s+(?:independent\s+)?review", re.I)
+# A bare waiting notice is informational, without claiming a validated handoff.
+WAIT_NOTICE = re.compile(r"(?:(?:status|progress|update|FYI)\s*[:：\]]\s*)?"
+                         r"waiting(?:\s+for\s+(?:the\s+)?(?:review(?:\s+verdict)?|verdict))?[.!]?",
+                         re.I)
+RECEIPT_PENDING = re.compile(
+    r"(?:\s*[.;,]\s*|\s+)(?:and\s+)?(?:(?:I am|we are)\s+)?"
+    r"(?:awaiting|waiting for)\s+(?:the )?"
+    r"(?:review(?:er's)? )?(?:verdict|decision)"
+    r"(?: before (?:any |the )?final decision)?[.!]?", re.I)
 
 
 def identifier(value):
@@ -207,6 +233,10 @@ def references(body):
             elif CURRENT.fullmatch(prefix):
                 role = "current"
             elif BASELINE_CHECK.fullmatch(prefix):
+                # Do not accept "B-prefix or C-prefix" as singular evidence.
+                tail = re.split(r"[;；|,，]", plain[match.end():], maxsplit=1)[0].strip()
+                if not re.fullmatch(r"[.。…]*", tail):
+                    raise Review("ambiguous_revision")
                 role = "baseline"
             else:
                 role = None
@@ -227,6 +257,15 @@ def report_revision(body):
     current, parents, unlabeled, full = set(), set(), set(), set()
     suspicious_short = any(SHORT.search(line) for line in body)
     for token, role in references(body):
+        if role == "baseline":
+            # A baseline reference corroborates an already declared parent. It
+            # cannot supply the parent or current ID, and an abbreviation must
+            # uniquely identify the parent among the two declared revisions.
+            if token not in parents and (
+                    not 7 <= len(token) < 40 or len(current) != 1 or len(parents) != 1
+                    or {sha for sha in current | parents if sha.startswith(token)} != parents):
+                raise Review("ambiguous_revision")
+            continue
         if len(token) != 40:
             if role or (len(token) < 40 and suspicious_short):
                 raise Review("ambiguous_revision")
@@ -238,9 +277,6 @@ def report_revision(body):
             current.add(token)
         elif role == "parent":
             parents.add(token)
-        elif role == "baseline":
-            if token not in parents:
-                raise Review("ambiguous_revision")
         else:
             unlabeled.add(token)
     if not full:
@@ -288,6 +324,29 @@ def verdict_opening(line):
     return clean
 
 
+def receipt_revisions(body):
+    """Recognize validated-report, review-handoff and waiting clauses, in full."""
+    text = opening([" ".join(body)])
+    clean = re.sub(r"[*_\x60]", "", text)
+    # Even generic or stacked notice labels cannot hide a premature receipt.
+    notice_label = NOTICE.match(clean) is not None
+    while notice := NOTICE.match(clean):
+        clean = clean[notice.end():].lstrip(" \t[:：]—–-")
+    report = RECEIPT_REPORT.match(clean)
+    if not report:
+        if notice_label and RECEIPT_REPORT.search(clean):
+            raise Review("ambiguous_receipt")
+        return None
+    revisions = RECEIPT_REVISIONS.match(clean, report.end())
+    handoff = revisions and RECEIPT_HANDOFF.match(clean, revisions.end())
+    if not handoff or not RECEIPT_PENDING.fullmatch(clean, handoff.end()):
+        raise Review("ambiguous_receipt")
+    version, parent = (sha.lower() for sha in revisions.groups())
+    if hashes(body) != {version, parent}:
+        raise Review("ambiguous_receipt")
+    return version, parent
+
+
 class Audit:
     def __init__(self):
         self.rounds = 0
@@ -298,6 +357,8 @@ class Audit:
 
     def receive_report(self, body):
         if self.report:
+            if body == self.report:
+                return
             if (self.expected == "assignment" and not self.accepted
                     and any(role == "current" and len(token) == 40 and token != self.version
                             for token, role in references(body))):
@@ -335,6 +396,8 @@ class Audit:
         suffix = header[verdict.end():]
         target = TARGET.match(suffix)
         if not target:
+            if re.fullmatch(r"[\s*_\x60:：—–-]*", suffix):
+                raise Review("ambiguous_verdict")
             raise Review("ambiguous_revision")
         revision = target[1].lower()
         accepted = verdict[1] == "ACCEPT"
@@ -375,6 +438,21 @@ class Audit:
         for edge, body in deliveries(stage[1:], routes, lead):
             if not body:
                 raise Review("invalid_message")
+            if edge == "assignment":
+                receipt = receipt_revisions(body)
+                if receipt:
+                    if self.expected != "verdict":
+                        raise Fail("out_of_order")
+                    version, parent = receipt
+                    if version != self.version or parent not in self.parents:
+                        raise Fail("revision_mismatch")
+                    continue
+                if self.expected == "verdict":
+                    if len(body) == 1 and WAIT_NOTICE.fullmatch(opening(body)):
+                        continue
+                    # Existing generic notice labels must not hide an ambiguous
+                    # L→B message while we are waiting for the verdict.
+                    raise Fail("out_of_order")
             if NOTICE.match(opening(body)):
                 if edge == "report" and self.report:
                     summary = SUMMARY_LABEL.sub("", opening(body))

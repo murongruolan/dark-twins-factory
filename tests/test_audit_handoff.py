@@ -174,9 +174,10 @@ class HandoffTest(unittest.TestCase):
         self.check(page([("B", " ")] + cycle()), "review", 0, "invalid_message")
 
     def test_ambiguous_review_and_report_versions(self):
-        for suffix in (" " + B[:9] + "\nBase " + A, "\nExample: Built " + A):
+        for suffix, reason in ((" " + B[:9] + "\nBase " + A, "ambiguous_revision"),
+                               ("\nExample: Built " + A, "ambiguous_verdict")):
             self.check(page(cycle()[:-1] + [("R", "@[[L]] ACCEPT" + suffix)]),
-                       "review", 0, "ambiguous_revision")
+                       "review", 0, reason)
         self.check(page(cycle(report="Built " + B[:10] + "\nBase " + A)),
                    "review", 0, "ambiguous_revision")
         extra = ("B", "@[[L]] Built " + A + "\nAdditional evidence")
@@ -317,9 +318,91 @@ class HandoffTest(unittest.TestCase):
             self.check(page(events[:-1] + [("R", bad)]), "fail", 0, "revision_mismatch")
         self.check(page(events[:-1] + [("R", "@[[L]] ACCEPT\nRevision reviewed: " + A
                                        + "\nParent commit: " + B)]),
-                   "review", 0, "ambiguous_revision")
+                   "review", 0, "ambiguous_verdict")
         self.check(page(events[:-1] + [("R", good + "\nREJECT " + A)]),
                    "review", 0, "ambiguous_verdict")
+
+    def test_r3_receipt_requires_review_in_progress_and_matching_revisions(self):
+        report = "Implementation report\nCOMMIT: " + A + "\nPARENT: " + B + "\nChecks passed."
+        assign, submit, review, verdict = cycle(report=report)
+        notification = (
+            "@[[B]] Implementation report for r1 is validated against the repo "
+            f"(commit {A} on base {B}) and the same revision has been handed off for "
+            "independent review. Awaiting the review verdict before any final decision."
+        )
+        alternative = (
+            "@[[B]] **Progress receipt:** We verified the builder report against the checkout "
+            f"(current commit: {A}; parent commit: {B}). We sent the same commit for review;"
+            "\nwaiting for the verdict."
+        )
+        for text in (notification, alternative):
+            self.check(page([assign, submit, review, ("L", text), verdict]))
+            self.check(page([assign, submit, review, ("L", text),
+                             ("R", "@[[L]] ACCEPT\nRevision reviewed: " + A)]),
+                       "review", 0, "ambiguous_verdict")
+        for label in ("", "Notice: ", "Update: ", "FYI: ", "Summary: ", "Ack: ",
+                      "通知：", "Status: FYI: "):
+            premature = notification.replace("@[[B]] ", "@[[B]] " + label)
+            self.check(page([assign, submit, ("L", premature), review, verdict]),
+                       "fail", 0, "out_of_order")
+            appended = premature + " Implement a second revision."
+            inserted = premature.replace("Implementation report", "Restart. Implementation report")
+            self.check(page([assign, submit, ("L", appended), review, verdict]),
+                       "review", 0, "ambiguous_receipt")
+            if label:
+                self.check(page([assign, submit, ("L", inserted), review, verdict]),
+                           "review", 0, "ambiguous_receipt")
+            else:
+                self.check(page([assign, submit, ("L", inserted), review, verdict]),
+                           "fail", 0, "out_of_order")
+        self.check(page([assign, submit, review, verdict, ("L", notification)]),
+                   "fail", 1, "out_of_order")
+        self.check(page([assign, submit, review, ("L", notification)]),
+                   "fail", 0, "missing_verdict")
+        self.check(page([assign, submit, review, ("L", "@[[B]] Status: waiting."), verdict]))
+        self.check(page([assign, submit, review, ("L", "@[[B]] Status: waiting.\nRetry."), verdict]),
+                   "fail", 0, "out_of_order")
+
+        for wrong in (notification.replace(A, C), notification.replace(B, C),
+                      notification.replace("commit " + A, "commit " + B),
+                      notification.replace("base " + B, "base " + A)):
+            self.check(page([assign, submit, review, ("L", wrong), verdict]),
+                       "fail", 0, "revision_mismatch")
+        for unclear in (notification + "\nPlease add more tests.",
+                        notification.replace(". Awaiting", "; add tests. Awaiting"),
+                        notification.replace("has been handed off", "has not been handed off"),
+                        notification.replace(A, A[:8]), notification.replace(B, B[:8]),
+                        notification.replace("Awaiting the review verdict before any final decision.", "")):
+            self.check(page([assign, submit, review, ("L", unclear), verdict]),
+                       "review", 0, "ambiguous_receipt")
+        self.check(page([assign, submit, review, ("L", "@[[B]] STATUS: Please retry with " + C),
+                         verdict]), "fail", 0, "out_of_order")
+        self.check(page(cycle()[:-1] + [("L", notification), verdict]),
+                   "fail", 0, "revision_mismatch")
+        quoted_example = "For the user guide, quote this example:\n" + notification.split(" ", 1)[1]
+        self.check(page(cycle(spec=quoted_example), quoted_example))
+
+    def test_r3_abbreviated_baseline_corroborates_only_declared_parent(self):
+        proof = "1. Baseline: git rev-parse HEAD -> " + B[:8] + "...; git status --porcelain empty. Exit 0."
+        report = "Implementation report\nCOMMIT: " + A + "\nPARENT: " + B + "\n" + proof + "\nStopping."
+        self.check(page(cycle(report=report)))
+        for wrong in (report.replace(B[:8] + "...", C[:8] + "..."),
+                      report.replace("\nPARENT: " + B, ""),
+                      report.replace("COMMIT: " + A, "COMMIT: " + A[:8]),
+                      report.replace(B[:8] + "...", B[:8] + " or " + C[:8]),
+                      report.replace(B[:8] + "...", B[:6] + "...")):
+            self.check(page(cycle(report=wrong)), "review", 0, "ambiguous_revision")
+        collision = B[:8] + "1" * 32
+        self.check(page(cycle(collision, report=report.replace(A, collision))),
+                   "review", 0, "ambiguous_revision")
+        self.check(page(cycle()[:-1] + [("R", "@[[L]] ACCEPT " + A[:8] + "\nFull result " + A)]),
+                   "review", 0, "ambiguous_revision")
+        assign, submit, review, verdict = cycle(report=report)
+        self.check(page([assign, submit, review, submit, verdict]))
+        echo = ("B", "@[[L]] Summary: Commit " + A + " (parent " + B[:8] + "...)")
+        for cut in ("Implementation report\n", "\nStopping.", "\n" + proof):
+            self.check(page([assign, submit, echo, ("L", review[1].replace(cut, "")), verdict]),
+                       "fail", 0, "missing_report")
 
     def test_redaction_including_usage_and_bad_json(self):
         secret = "PRIVATE-token /path/to/key"
