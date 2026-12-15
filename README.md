@@ -1,6 +1,6 @@
 # Dark Twins Factory
 
-Dark Twins 队在一个公开 GitHub 仓库研发和交付工厂。当前 main 是研发分支，先用 toy 验证分工、返工和交付。正式运行从全新本地空仓库开始，完成后原样保留提交历史，推到同一远程的 submission 分支，验收后切为默认分支。两个分支不合并。
+Dark Twins 队的研发仓库。当前 main 是研发分支，先用 toy 验证分工、返工和交付。正式运行从全新本地空仓库和全新 BAND 房间开始；正式运行开始时另开一个干净的公开结果仓（拟名 dark-twins-factory-result，建仓时不初始化任何文件），运行完成后把结果历史原样推入该仓并提交其链接。本研发仓不作为提交仓，两个仓库不合并、不互相推送。
 
 - [任务板](TASKS.md) · [远程协作](AGENTS.md) · [正式运行与交付](docs/baseline.md)
 - [官方规则](https://github.com/band-ai/starfield-buildathon-2026/blob/main/docs/participant-guide.md) · [练习赛道](https://github.com/band-ai/starfield-buildathon-2026/tree/main/challenges/toy)
