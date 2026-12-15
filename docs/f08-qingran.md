@@ -1,5 +1,7 @@
 # F08 · 清然｜工厂交付卡 v1
 
+**已验收。** 清然提交 7b55a7f，知远将原函数接入 [验收命令](turn-guard.md#f08-交付卡)。Ubuntu 21 项测试通过（含 6 项新增测试）。以下是原始任务书，无需重复开发。
+
 清然，F02 里你设计的交接协议已经在三席间跑起来了。现在请你负责最后一步：让队长不翻房间日志，也能从一张 Markdown 卡片看懂这次交付。卡片将用于研发仓的运行摘要，后续由知远接入验收流程。
 
 基线：[F07 · 635faf6](https://github.com/murongruolan/dark-twins-factory/commit/635faf6) 已推送，[实测记录](turn-guard.md)。从最新 main 开工即可。**只新增一个文件 `scripts/delivery_card.py`，只做展示，不需要连运行机。**
