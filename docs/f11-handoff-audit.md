@@ -1,5 +1,13 @@
 # F11 · 大肥鱼｜交接证据审计器
 
+## 7932e54 联验反馈 · 请修订
+
+Ubuntu 单测 19/19；同房间原始 CLI 文本页共 29 条，四个派发窗口均为 review / ambiguous_parts，rounds=0。请在原两文件内补充合成样例并修订，优先定位最早的歧义。不要改原始记录、放松证据门槛或特判房间名。
+
+1. 已复现：一条完整消息内部用 `PART 1 — VERIFIED BASELINE`、`PART 2 — ORIGINAL DISPATCHER TASK` 分节，正文还有 `see PART 6`。这些不是跨消息分片，现有 PART_LIKE 误拦。保留对真正缺片、乱序、混合分片的拒绝。另覆盖普通统计 `(0 of 2 repairs)`。
+2. 后续兼容性请一起测：实现席主报告同时出现当前提交和明确标注的父提交，后面还有摘要；审查席第一行形如 `REVIEW VERDICT — revision r1: **ACCEPT** <完整哈希>`。只有角色和版本均明确时才可识别，否则仍需复核。
+3. 终报可能同时点名审查席和派发人，不能当作新一轮交审。若报告确有缺行，继续如实报告 missing_report，不要为了绿灯删减原合同要求。交付后由知远再次真实回放。
+
 四个 toy 阶段已通过。我们现在能核对测试和最终报告，但还不能自动回答：**实现席与审查席收到的是不是同一份完整需求？** 这次请你独立负责这个检查，输出给知远的提交预演使用。
 
 从 [研发仓 main](https://github.com/murongruolan/dark-twins-factory) 最新版本开工，先看 [交接协议](handoff.md)、[分阶段验收](toy-stages.md) 和 [check_delivery.py](../scripts/check_delivery.py)。**只新增 scripts/audit_handoff.py 和 tests/test_audit_handoff.py**。Python 3.12 标准库，纯离线、只读。无需登运行机、调用模型或获取真实房间数据。

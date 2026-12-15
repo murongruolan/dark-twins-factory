@@ -34,7 +34,7 @@
 - [x] OpenCode 1.19.6 已安装，OpenAI 兼容提供商的两个候选模型能在本地列出（不代表上游可用）
 - [x] 三席运行 OpenCode + glm-5.3-flash，随机文件读取与真实工具调用通过。指令仍为练习版
 - [x] Dark Twins - Toy Lab 房间：协调席派发，实现席写随机值并仅回复 READY，审查席独立读回，协调席核对并清理后报告 PASS，Git 工作区无探针残留
-- [ ] 房间导出（Download full session）实测一次，确认 room.json 形态
+- [x] 房间完整导出和干净克隆验收通过，见 [F10](submission-rehearsal.md)
 
 官方 harness usage 不读取 OpenCode。仍按指南生成 usage.json，另按房间绑定的 OpenCode 会话统计模型、时间、token 与实际花费，写入 FACTORY.md。不要把缓存命中算成新增输入或把缺失的价格当作免费。
 

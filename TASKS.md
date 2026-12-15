@@ -6,8 +6,8 @@
 
 | 编号 | 负责人 | 状态 | 文件范围与验收 |
 | --- | --- | --- | --- |
-| F10 | 知远 | 初检 3 项缺失，待完整房间导出 | 独立 toy 验收副本及 docs/submission-rehearsal.md；补齐 README、FACTORY、usage 和原始房间证据，干净克隆复跑官方检查，记录退出码与未验证项 |
-| F11 | 大肥鱼 | 可立即开工，待转达 | [交接证据审计器](docs/f11-handoff-audit.md)；独占 scripts/audit_handoff.py、tests/test_audit_handoff.py |
+| F10 | 知远 | toy 预演通过，正式提交另验 | [完整导出与干净克隆复测](docs/submission-rehearsal.md) |
+| F11 | 大肥鱼 | 7932e54 单测 19/19，真实四阶段均需复核，待修订 | [交接证据审计器及回放反馈](docs/f11-handoff-audit.md)；独占 scripts/audit_handoff.py、tests/test_audit_handoff.py |
 | F12 | 清然、知远联验 | 7103d96 已接入，真实 4/4 与模拟阻塞 1/4 回放通过 | [四阶段总览卡](docs/f12-summary-card.md)；scripts/summary_card.py、scripts/delivery_summary.py、tests/test_summary_card.py |
 
 **本轮通过条件**：官方检查结果可复现；F11 对四次真实派发逐次给出可核对结论，缺证据时不报通过；F12 同时覆盖完整交付和中途阻塞。F04 猫猫的创意评审等到有可展示的交付材料再安排。
@@ -24,8 +24,8 @@
 | F02 | 清然 | 5c00186 已审，知远补齐全量交接和停止优先级，文档通过 | docs/handoff.md | 给出三席交接协议，含一次审查驳回、修复、复验的消息示例和停止条件 |
 | F03 | 大肥鱼 | ce477b4 已验收：离线 24/24，Ubuntu 实机通过 | scripts/preflight.sh、tests/preflight_test.sh | 只读环境预检、离线故障测试，实测见首期交接 |
 | F04 | 猫猫 | 待接收 | docs/ideas.md | 一次短评：想三个常规测试容易漏的协作失败场景，再画一版让评委看懂返工过程的演示分镜 |
-| F05 | 知远 | toy S1–S4 均通过，完整房间导出和提交检查待验证 | mandates/ | 编写通用三席指令，用 toy 验证双向交接、审查与导出检查，记录实际时间和调用量 |
-| F06 | 队长提供机器，知远验收 | 登录、模型、三席交接通过，待导出 | 运行机器 | 装机清单见 baseline；BAND Desktop 登录；三席 @handle 双向互通；共享结果路径可写；房间导出实测一次 |
+| F05 | 知远 | toy S1–S4、完整房间导出和离线检查已通过 | mandates/ | 编写通用三席指令，用 toy 验证双向交接、审查与导出检查，记录实际时间和调用量 |
+| F06 | 队长提供机器，知远验收 | 登录、模型、三席交接与导出已验证 | 运行机器 | 装机清单见 baseline；BAND Desktop 登录；三席 @handle 双向互通；共享结果路径可写；房间导出实测一次 |
 | F07 | 知远 | 通过：15 项测试、旧记录回放、新房间 S1 自然结束 | mandates/、scripts/、tests/（排除 F03 两文件） | 修复协调席重复调用，验证终止、预算与唯一最终报告，复跑 toy S1 |
 | F08 | 清然、知远联验 | 7b55a7f 已接入，21 项测试及两次 S1 回放通过 | scripts/delivery_card.py、scripts/check_delivery.py、tests/test_delivery.py | [工厂交付卡 v1](docs/f08-qingran.md)：区分已交付与测试全绿但流程阻塞 |
 | F09 | 知远 + 验收子代理 | S3 → S4 自动接力完成，干净克隆四阶段隔离复测通过 | 子代理：scripts/check_delivery.py、tests/test_delivery.py；知远：运行保护、练习联验及记录 | [分阶段验收与接力](docs/toy-stages.md) |
