@@ -30,13 +30,15 @@
 - [x] Docker 引擎 29.10.2，桌面用户加入 docker 组后新会话无 sudo 运行 hello-world 成功；旧桌面需注销重登
 - [x] 官方题包 4c87496，独立 .venv 安装 harness 依赖，python -m harness --help 成功，Playwright 无头启动 Chromium 153.0.8010.12 成功
 - [x] BAND Desktop Linux 版 band 与 band-desktop 两个 .deb 同装，均为 0.6.3
-- [ ] 队长账号登录，确认 daemon 在线
+- [x] 队长账号登录，daemon 在线，练习团队 Dark Twins Toy
 - [x] OpenCode 1.19.6 已安装，OpenAI 兼容提供商的两个候选模型能在本地列出（不代表上游可用）
-- [ ] 模型鉴权、工具调用和三席接入实测，凭证不进任何仓库；按实际运行的 Harness 和模型 ID 冻结指令
-- [ ] 三席 @handle 双向互通实测，共享结果路径可写
+- [x] 三席运行 OpenCode + glm-5.3-flash，随机文件读取与真实工具调用通过。指令仍为练习版
+- [x] Dark Twins - Toy Lab 房间：协调席派发，实现席写随机值并仅回复 READY，审查席独立读回，协调席核对并清理后报告 PASS，Git 工作区无探针残留
 - [ ] 房间导出（Download full session）实测一次，确认 room.json 形态
 
-磁盘可用约 27 GiB，Docker 镜像与浏览器依赖会吃掉数 GiB，toy 与正式运行期间注意清理无用镜像，不要让磁盘先满。
+官方 harness usage 不读取 OpenCode。仍按指南生成 usage.json，另按房间绑定的 OpenCode 会话统计模型、时间、token 与实际花费，写入 FACTORY.md。不要把缓存命中算成新增输入或把缺失的价格当作免费。
+
+隔离检查的基础镜像 python:3.12-slim 已从 public.ecr.aws/docker/library/python:3.12-slim 拉取并设置本地标签，未改官方 Dockerfile。磁盘可用约 27 GiB，注意监控余量。
 
 ## 本机初查
 
