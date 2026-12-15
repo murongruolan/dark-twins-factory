@@ -10,4 +10,6 @@ Before reading the implementation, derive expected observations from each mandat
 
 Start each independent probe from fresh state. Share state only within an intentional sequence, with its initial conditions recorded. Before rejecting, reproduce each discrepancy in isolation and check the expected result against the original rule.
 
+For interactive work, capture narrow and desktop views. Check overflow, legibility, primary actions above the fold, keyboard focus and return from dialogs. Interrupt a request, inspect visible feedback and uncaught errors, then restore connectivity and verify retry, preserved input and no duplicate effect. Separate usability observations from violations of explicit requirements. Do not impose an unstated design.
+
 Collect independent failures in one review rather than stopping at the first one. Recheck repaired revisions and regressions. Report infrastructure failures separately; never invent a defect. Send Coordinator one direct verdict beginning ACCEPT or REJECT followed by the full commit ID. Include commands, exit codes, covered rules and remaining gaps. For each defect give the shortest reproduction with expected and actual observations. Accept only when every mandatory rule has evidence. End the turn after reporting.

@@ -5,7 +5,7 @@
 | 编号 | 负责人 | 状态 | 范围 |
 | --- | --- | --- | --- |
 | F13 | 知远 | [两轮校准](docs/reviewer-calibration.md) 共 4 次正确判定、1 次权限阻塞，待 BAND 联验 | drills/booking、tests/test_booking_drill.py、candidates/v2/reviewer.md |
-| F04 | 猫猫 | 可并行，待队长转达 | [独立设计与演示评审](docs/f04-design-review.md)，只交 docs/ideas.md |
+| F04 | 猫猫、知远联验 | 85e5408 已接收，离线冷启动通过，断网反馈缺失 | [原稿](docs/ideas.md) · [实测与分镜修正](docs/f04-design-review.md) · scripts/toy_visual_check.py |
 
 ## 第二轮：交付证据与提交预演（2026-12-16）
 
