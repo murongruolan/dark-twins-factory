@@ -1,0 +1,10 @@
+/artifacts/
+/data/
+/work/
+.env*
+!.env.example
+*.key
+*.pem
+__pycache__/
+.venv/
+node_modules/
