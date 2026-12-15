@@ -1,5 +1,12 @@
 # Dark Twins Factory 任务板
 
+## 第三轮：通用审查能力校准
+
+| 编号 | 负责人 | 状态 | 范围 |
+| --- | --- | --- | --- |
+| F13 | 知远 | [两轮校准](docs/reviewer-calibration.md) 共 4 次正确判定、1 次权限阻塞，待 BAND 联验 | drills/booking、tests/test_booking_drill.py、candidates/v2/reviewer.md |
+| F04 | 猫猫 | 可并行，待队长转达 | [独立设计与演示评审](docs/f04-design-review.md)，只交 docs/ideas.md |
+
 ## 第二轮：交付证据与提交预演（2026-12-16）
 
 基线 f4a3347，三项互不等待。研发只进本仓 main，不建正式结果仓。队长转达任务，知远负责集成、实机验证和更新任务板。
@@ -10,7 +17,7 @@
 | F11 | 大肥鱼 | 7932e54 单测 19/19，真实四阶段均需复核，待修订 | [交接证据审计器及回放反馈](docs/f11-handoff-audit.md)；独占 scripts/audit_handoff.py、tests/test_audit_handoff.py |
 | F12 | 清然、知远联验 | 7103d96 已接入，真实 4/4 与模拟阻塞 1/4 回放通过 | [四阶段总览卡](docs/f12-summary-card.md)；scripts/summary_card.py、scripts/delivery_summary.py、tests/test_summary_card.py |
 
-**本轮通过条件**：官方检查结果可复现；F11 对四次真实派发逐次给出可核对结论，缺证据时不报通过；F12 同时覆盖完整交付和中途阻塞。F04 猫猫的创意评审等到有可展示的交付材料再安排。
+**本轮通过条件**：官方检查结果可复现；F11 对四次真实派发逐次给出可核对结论，缺证据时不报通过；F12 同时覆盖完整交付和中途阻塞。
 
 ## 第一轮：让三席协作跑通 toy
 
@@ -23,7 +30,6 @@
 | F01 | 知远 | 规则已核对，待环境实测 | docs/baseline.md | 核对官方四道门槛、本机依赖、BAND 可用席位，并标明哪些必须实跑确认 |
 | F02 | 清然 | 5c00186 已审，知远补齐全量交接和停止优先级，文档通过 | docs/handoff.md | 给出三席交接协议，含一次审查驳回、修复、复验的消息示例和停止条件 |
 | F03 | 大肥鱼 | ce477b4 已验收：离线 24/24，Ubuntu 实机通过 | scripts/preflight.sh、tests/preflight_test.sh | 只读环境预检、离线故障测试，实测见首期交接 |
-| F04 | 猫猫 | 待接收 | docs/ideas.md | 一次短评：想三个常规测试容易漏的协作失败场景，再画一版让评委看懂返工过程的演示分镜 |
 | F05 | 知远 | toy S1–S4、完整房间导出和离线检查已通过 | mandates/ | 编写通用三席指令，用 toy 验证双向交接、审查与导出检查，记录实际时间和调用量 |
 | F06 | 队长提供机器，知远验收 | 登录、模型、三席交接与导出已验证 | 运行机器 | 装机清单见 baseline；BAND Desktop 登录；三席 @handle 双向互通；共享结果路径可写；房间导出实测一次 |
 | F07 | 知远 | 通过：15 项测试、旧记录回放、新房间 S1 自然结束 | mandates/、scripts/、tests/（排除 F03 两文件） | 修复协调席重复调用，验证终止、预算与唯一最终报告，复跑 toy S1 |
