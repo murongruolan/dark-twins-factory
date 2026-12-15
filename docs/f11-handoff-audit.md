@@ -1,0 +1,36 @@
+# F11 · 大肥鱼｜交接证据审计器
+
+四个 toy 阶段已通过。我们现在能核对测试和最终报告，但还不能自动回答：**实现席与审查席收到的是不是同一份完整需求？** 这次请你独立负责这个检查，输出给知远的提交预演使用。
+
+从 [研发仓 main](https://github.com/murongruolan/dark-twins-factory) 最新版本开工，先看 [交接协议](handoff.md)、[分阶段验收](toy-stages.md) 和 [check_delivery.py](../scripts/check_delivery.py)。**只新增 scripts/audit_handoff.py 和 tests/test_audit_handoff.py**。Python 3.12 标准库，纯离线、只读。无需登运行机、调用模型或获取真实房间数据。
+
+## 接口
+
+```bash
+python3 -m scripts.audit_handoff --dispatch-id D --lead L --builder B --reviewer R
+```
+
+从 stdin 读取 `jam room messages ROOM --type text --json` 的单页 JSON。不是官网导出的 room.json。D 是本阶段派发消息 ID，L/B/R 是三席参与者 ID，不是显示名。下面是合成最小示例；真实消息可能逆序、有额外字段，ID 是字符串 UUID。
+
+```json
+{"has_more":false,"page":1,"total_pages":0,"next_cursor":null,"messages":[
+  {"id":"D","sender_type":"User","sender_id":"U","inserted_at":"2026-12-16T00:00:01Z","content":"@[[L]] Build a widget.\n\nKeep it blue."},
+  {"id":"m1","sender_type":"Agent","sender_id":"L","inserted_at":"2026-12-16T00:00:02Z","content":"@[[B]] Implement.\nBuild a widget.\n\nSPEC\nKeep it blue."},
+  {"id":"m2","sender_type":"Agent","sender_id":"B","inserted_at":"2026-12-16T00:00:03Z","content":"@[[L]] Built 0123456789abcdef0123456789abcdef01234567"},
+  {"id":"m3","sender_type":"Agent","sender_id":"L","inserted_at":"2026-12-16T00:00:04Z","content":"@[[R]] Review.\nBuild a widget.\nKeep it blue.\nBuilt 0123456789abcdef0123456789abcdef01234567"},
+  {"id":"m4","sender_type":"Agent","sender_id":"R","inserted_at":"2026-12-16T00:00:05Z","content":"@[[L]] ACCEPT 0123456789abcdef0123456789abcdef01234567"}
+]}
+```
+
+## 验收规则
+
+1. 复用已有 timestamp 和 dispatch_window，按时间升序切出本次派发窗口。校验完整单页、唯一消息 ID、三席 ID 互异、首条为人类直接派给协调席。分页、格式错误、关键顺序无法判定均不可放行。
+2. 识别消息开头的 BAND 点名，正文引用中的点名不算收件人。不把状态通知算成委派。按顺序核对 L→B 派工、B→L 完整 40 位提交号、L→R 交审、R→L 同版本 ACCEPT 或 REJECT。重复摘要不重复计工作量。驳回后新一轮需重新派工、交新版本、再审；不能拿上一轮接受结论顶替。
+3. 每轮派工和交审必须包含原始派发去掉开头点名后的全部非空行，保留顺序、重复次数和大小写。允许 CRLF、行首尾空白及插入标题。不要用关键词相似度判通过。交审还需携带实现席原始回报及完整哈希。相同发送方、收件人的连续编号分片可合并检查；缺片、重复、乱序或语义不清时明确报人工复核，不能静默通过。
+4. stdout 只输出一份 JSON。字段固定为 status、rounds、reasons。status 取 pass、review、fail；rounds 为已完成审查轮数；reasons 只给稳定原因码数组，例如 missing_spec_line、missing_report、revision_mismatch、ambiguous_parts。通过退出 0，缺失或矛盾退出 1，格式错误或需复核退出 2。**不打印原文、哈希、人员信息、密钥、路径或堆栈。** 它是团队辅助工具，不替代官方检查或最终报告验收。
+
+## 测试与交接
+
+至少覆盖最小示例、逆序、阶段隔离、截断页、假点名、遗漏重复行、完整分片和缺片、错误版本、先审后交、驳回重交、重复摘要、敏感文本不泄露。用合成数据。无法可靠判断的真实边界可先返回 review，并说明限制，不要为样例硬编码。
+
+运行 `python3 -m unittest discover -s tests -p 'test_audit_handoff.py'` 和全套 Python 测试。推送前核对最新 main，直接推主分支，不用 PR，不修改任务板。标题建议 `[大肥鱼][F11] 离线交接证据审计`。交队长转达：提交哈希、测试结果、限制和待确认事项。实机四阶段回放由知远负责；如果真实交接有缺口，保留原记录并报告，不得改证据。
