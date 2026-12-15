@@ -26,11 +26,13 @@
 
 装机与验收清单（知远执行，清然远程审查）：
 
-- [ ] Python 3.12+、Git 可用
-- [x] Docker 已由队长安装（待知远验收引擎运行与当前用户权限）
-- [ ] 官方题包克隆，harness 依赖与 Playwright Chromium 安装完成
-- [ ] BAND Desktop Linux 版安装（.deb 两包同装，不用 AppImage），队长账号登录
-- [ ] 三席编码工具安装并配置模型接入，凭证不进任何仓库
+- [x] Python 3.12.3、Git 2.43.0 可用
+- [x] Docker 引擎 29.10.2，桌面用户加入 docker 组后新会话无 sudo 运行 hello-world 成功；旧桌面需注销重登
+- [x] 官方题包 4c87496，独立 .venv 安装 harness 依赖，python -m harness --help 成功，Playwright 无头启动 Chromium 153.0.8010.12 成功
+- [x] BAND Desktop Linux 版 band 与 band-desktop 两个 .deb 同装，均为 0.6.3
+- [ ] 队长账号登录，确认 daemon 在线
+- [x] OpenCode 1.19.6 已安装，OpenAI 兼容提供商的两个候选模型能在本地列出（不代表上游可用）
+- [ ] 模型鉴权、工具调用和三席接入实测，凭证不进任何仓库；按实际运行的 Harness 和模型 ID 冻结指令
 - [ ] 三席 @handle 双向互通实测，共享结果路径可写
 - [ ] 房间导出（Download full session）实测一次，确认 room.json 形态
 
