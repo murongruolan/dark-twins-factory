@@ -27,7 +27,7 @@
 装机与验收清单（知远执行，清然远程审查）：
 
 - [ ] Python 3.12+、Git 可用
-- [ ] Docker 引擎安装并运行，当前用户可执行 docker 命令
+- [x] Docker 已由队长安装（待知远验收引擎运行与当前用户权限）
 - [ ] 官方题包克隆，harness 依赖与 Playwright Chromium 安装完成
 - [ ] BAND Desktop Linux 版安装（.deb 两包同装，不用 AppImage），队长账号登录
 - [ ] 三席编码工具安装并配置模型接入，凭证不进任何仓库
