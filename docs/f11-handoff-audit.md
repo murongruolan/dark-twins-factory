@@ -1,5 +1,22 @@
 # F11 · 大肥鱼｜交接证据审计器
 
+## F11-R3 · 40f6611 联验与任务
+
+Ubuntu 专项 26/26，全套 76/76。原 CLI 页 29 条文本，四次原样回放均 rounds=0。下表右栏是临时进程内隔离两处解析问题后的诊断结果，不是已提交程序的输出。没有改原消息。
+
+| 阶段 | R2 原样回放（退出码） | R3 预期首个阻断 |
+| --- | --- | --- |
+| S1 | fail / out_of_order (1) | review / ambiguous_verdict (2) |
+| S2 | fail / missing_report (1) | 保持不变 |
+| S3、S4 | review / ambiguous_revision (2) | fail / missing_report (1) |
+
+大肥鱼仅改原两文件，A、B 代指合成完整当前和父版本。补两组端到端正反例，勿特判阶段、房间或整句：
+
+1. S1 已发交审、正等待裁决时，协调席向实现席发进度回执。合成结构：`Implementation report for r1 is validated against the repo (commit A on base B) and the same revision has been handed off for independent review. Awaiting the review verdict before any final decision.` 这不是新派工。仅在上下文、版本和通知语义明确时按回执处理；混有新指令、版本冲突或不明确时不能静默跳过。覆盖合法裁决可通过与原样首行只有 ACCEPT、无完整 SHA 时仍复核两例。
+2. S3、S4 主报告先有完整 COMMIT A、PARENT B，随后单独一行 `1. Baseline: git rev-parse HEAD -> bbbbbbbb...; git status --porcelain empty. Exit 0.`，8 位短引用均匹配已声明的 B。只允许明确标记的基线验证引用唯一匹配已声明父版本，不可用短引用建立版本身份。覆盖与 A 共前缀、错前缀、未声明父版本、短当前版本及短裁决不得通过。确保后续摘要不能掩盖交审缺行。
+
+沿用下文测试与提交要求。不要放宽逐行合同，不修改历史产物。知远负责真实回放。
+
 ## F11-R2 · dd02d26 实机回放及任务
 
 知远用 Ubuntu 上同一页 29 条 CLI 文本逐次派发回放，全套测试 73/73。四次均不再误判分片，rounds 均为 0。下表是团队交接审计，不是官方应用测试结果。

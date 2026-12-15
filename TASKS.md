@@ -14,7 +14,7 @@
 | 编号 | 负责人 | 状态 | 文件范围与验收 |
 | --- | --- | --- | --- |
 | F10 | 知远 | toy 预演通过，正式提交另验 | [完整导出与干净克隆复测](docs/submission-rehearsal.md) |
-| F11 | 大肥鱼 | dd02d26 全套 73/73，S1–2 版本待复核，S3–4 缺报告行；待 R2 | [交接证据审计器及回放反馈](docs/f11-handoff-audit.md)；独占 scripts/audit_handoff.py、tests/test_audit_handoff.py |
+| F11 | 大肥鱼 | 40f6611 全套 76/76，S2 正确拦截，待 R3 修正进度通知和基线短引用 | [交接证据审计器及回放反馈](docs/f11-handoff-audit.md)；独占 scripts/audit_handoff.py、tests/test_audit_handoff.py |
 | F12 | 清然、知远联验 | 7103d96 已接入，真实 4/4 与模拟阻塞 1/4 回放通过 | [四阶段总览卡](docs/f12-summary-card.md)；scripts/summary_card.py、scripts/delivery_summary.py、tests/test_summary_card.py |
 
 **本轮通过条件**：官方检查结果可复现；F11 对四次真实派发逐次给出可核对结论，缺证据时不报通过；F12 同时覆盖完整交付和中途阻塞。
