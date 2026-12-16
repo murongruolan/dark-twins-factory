@@ -4,6 +4,7 @@
 
 | 编号 | 负责人 | 状态 | 范围 |
 | --- | --- | --- | --- |
+| F16-R8 | 知远 | 实现席报告格式对照联演，审计规则不变 | candidates/v8/implementer.md、docs/f16-r8.md；运行机独立练习 |
 | F16-R7 | 知远 | [自主返工完成，严格审计需复核](docs/f16-r7.md)，两次原文转交，17/17、1 万步 | candidates/v7/coordinator.md、docs/f16-r7.md；运行机独立练习 |
 | F16-L | 知远 | [只读观测与增量回放通过](docs/f16-live.md)，5/5 符合预期，117/117；R7 活跃房间已观测 | scripts/watch_review.py、tests/test_watch_review.py、docs/f16-live.md |
 | F16-R6 | 知远 | [真实返工已提交，交接失败并停机](docs/f16-r6.md) | candidates/v6 仅留档，不晋级；暂缓 F17 |
