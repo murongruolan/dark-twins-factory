@@ -4,6 +4,7 @@
 
 | 编号 | 负责人 | 状态 | 范围 |
 | --- | --- | --- | --- |
+| F16-R3 | 知远 | [显式发送两次单点成功，第二次回合结算重复](docs/f16-r3.md) | candidates/v5/coordinator.md 静态通过，未部署；F17 仍暂缓 |
 | F16-R2 | 知远 | [只读联演阻塞](docs/f16-r2.md)：转交行完整，交审多收件人触发重复无回复保护 | candidates/v4 仅留档；下一步隔离验证点名路由，暂缓 F17 |
 | F16-R1 | 知远 | [断电后复核完成](docs/f16-stock.md)，三席均有首动作延迟，待新房间验证路由和耗时 | scripts/practice_timing.py、tests/test_practice_timing.py、docs/f16-stock.md；不改历史记录与 F11 判据 |
 | F16 | 知远 | [超时阻塞](docs/f16-stock.md)，无裁决或终报；独立复测 44/44、4 万步通过 | [独立练习规格](drills/stock/SPEC.md)、candidates/v3；暂缓 F17 |
