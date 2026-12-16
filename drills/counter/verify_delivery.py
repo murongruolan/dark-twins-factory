@@ -35,10 +35,11 @@ def stock(port):
 
 
 @contextmanager
-def running(root, db):
-    with socket.socket() as sock:
-        sock.bind(("127.0.0.1", 0))
-        port = sock.getsockname()[1]
+def running(root, db, port=None):
+    if port is None:
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1", 0))
+            port = sock.getsockname()[1]
     process = subprocess.Popen([sys.executable, "-B", "server.py", "--port", str(port),
                                 "--db", str(db)], cwd=root, stdout=subprocess.DEVNULL,
                                stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL)

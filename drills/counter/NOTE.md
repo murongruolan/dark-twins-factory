@@ -1,0 +1,7 @@
+# Change: pickup notes
+
+Extend the existing product without resetting it. The original requirements still apply. Retain every existing test and check. For exact expected response objects, extend the expected value with newly required fields only. Do not remove or weaken assertions. Existing SQLite databases, order IDs, stock, replay keys, cancelled orders and browser receipts must survive the upgrade. Upgrade automatically on startup; restarting must be safe.
+
+Allow a guest to add, change or clear a pickup note on an active receipt. PATCH /api/orders/ID accepts a JSON object containing only note (string). Trim surrounding whitespace, preserve internal text, allow 0 to 80 Unicode code points after trimming. Return 200 and the updated order. Invalid body: 400. Unknown positive id: 404. Cancelled order: 409. Return JSON errors without changing state. Every successful order response including GET, DELETE and original POST replay includes note (default empty string). Never change the original POST contract, availability, or replay identity when editing. Preserve the last note on cancellation.
+
+On an active receipt provide a field labelled "Pickup note" and a "Save note" button. Show saved text literally after reload. Show success and error feedback. Retain a draft on failed save and allow retry. Preserve the existing visual language and mobile usability. Document the change and test the upgrade.

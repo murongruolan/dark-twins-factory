@@ -4,6 +4,7 @@
 
 | 编号 | 负责人 | 状态 | 范围 |
 | --- | --- | --- | --- |
+| F19 | 知远 | [首轮阻塞，澄清后连续两次交付](docs/f19.md)，跨版回归及最终 17/17 通过 | drills/counter/NOTE.md、KITCHEN.md、verify_upgrade.py、verify_delivery.py（可选端口），docs/f19.md，运行机独立练习 |
 | F18 | 知远 | [全栈交付 17 分 04 秒，双轮审计及独立验收通过](docs/f18.md) | drills/counter/、docs/f18.md、运行机独立练习 |
 | F17-T | 知远 | 长转短触控回归：第二版失败，最终版通过 | drills/cue/verify_delivery.py |
 | F17-R3 | 知远 | [提词台自主交付，两次驳回，三轮审计通过](docs/f17-r3.md) | docs/f17-r3.md、运行机独立练习；角色正文及审计不变 |
