@@ -1,0 +1,11 @@
+# Last plate
+
+Build a polished English pre-order counter for a pop-up kitchen. A guest reserves meals, receives a pickup number and can cancel. No accounts, payments or external services. This is a single-event local demo. Use Python 3.12 standard library, SQLite and plain HTML/CSS/JS. Start with python3 -B server.py --port PORT --db PATH on 127.0.0.1. Serve the app at /. Document startup and checks in README.md.
+
+A new database has 12 meals. GET /api/stock returns JSON {"remaining":12} with the actual integer available. POST /api/orders accepts a JSON object with exactly key (1-64 ASCII letters, digits or hyphens), name (nonempty after trimming, max 40 characters trimmed) and qty (integer 1-4, not boolean). Respond 201 with JSON containing id (positive integer pickup number), trimmed name, qty, status "active". Malformed JSON or invalid fields: 400. Insufficient stock: 409. Errors must return JSON and not consume a key or change inventory.
+
+A successful key is durable. Same key with the same normalized order returns 200 and the original id and current order state, even when sold out or cancelled. Different valid payload with that key: 409. DELETE /api/orders/ID returns 200 with that order now "cancelled", restores stock once, and is repeatable. Unknown positive ID: 404 JSON. Concurrent requests must never oversell, double-book or double-refund. State must survive process restarts.
+
+Show availability, fields labelled "Name" and "Quantity" and a "Reserve" button. Show a pending state and prevent duplicate action. On success show the pickup number, order details and a "Cancel order" button. Refresh availability after changes and conflicts. Handle stale stock with a clear message and allow another reservation when stock returns. Preserve the active receipt across page reload. Allow a fresh order after cancellation. Render guest names literally.
+
+A lost POST response is not proof of failure. Show uncertainty and a "Retry" button. Preserve the pending order and its original key across reload until resolved. Retry that exact request without a second reservation. Provide recovery for failed stock reads and cancellations. Use accessible controls, visible focus and a responsive layout with no horizontal page overflow at 360x740 and 1280x800. No remote requests or build steps.
