@@ -4,6 +4,8 @@
 
 | 编号 | 负责人 | 状态 | 范围 |
 | --- | --- | --- | --- |
+| F17-T | 知远 | 长转短触控回归：第二版失败，最终版通过 | drills/cue/verify_delivery.py |
+| F17-R3 | 知远 | [提词台自主交付，两次驳回，三轮审计通过](docs/f17-r3.md) | docs/f17-r3.md、运行机独立练习；角色正文及审计不变 |
 | F17-R2 | 知远 | [完成首步检查，下一请求截断](docs/f17.md)，未交付 | candidates/v11/implementer.md、docs/f17.md；运行机独立练习 |
 | F17 | 知远 | [陌生任务：提词台实现席首请求截断](docs/f17.md)，浏览器验收待跑 | candidates/v10/reviewer.md、drills/cue/、docs/f17.md；运行机独立练习 |
 | F16-R9 | 知远 | [自主交付，F16-G 两次通过，F11 复审短号需复核](docs/f16-r9.md)，24/24、1 万步 | candidates/v9/coordinator.md、docs/f16-r9.md；运行机独立练习 |

@@ -117,6 +117,30 @@ def check(page, url, width, height, output):
     print(width, "write failure and latest-state recovery OK", flush=True)
 
 
+def check_touch_transition(browser, url, output):
+    context = browser.new_context(viewport={"width": 360, "height": 740},
+                                  has_touch=True, service_workers="block")
+    try:
+        page = context.new_page()
+        page.route("**/*", lambda route: route.continue_()
+                   if route.request.url == url else route.abort())
+        page.goto(url)
+        page.get_by_role("textbox", name="Cue sheet", exact=True).fill("A" * 1200 + "\nShort live")
+        page.get_by_role("button", name="Load", exact=True).tap()
+        # A real tap scrolls distant navigation into view, unlike a DOM click.
+        advance = page.get_by_role("button", name="Next", exact=True)
+        advance.tap()
+        heading = page.get_by_role("heading", level=1)
+        expect(heading).to_have_text("Short live")
+        if output:
+            page.screenshot(path=output / "after-long.png")
+        for node in (heading, advance, page.get_by_role("button", name="Back", exact=True)):
+            expect(node).to_be_in_viewport(ratio=0.99)
+        print("360 touch transition OK", flush=True)
+    finally:
+        context.close()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("clone", type=Path)
@@ -139,6 +163,7 @@ def main():
                     page.screenshot(path=args.screenshots / f"failure-{width}.png")
             finally:
                 context.close()
+        check_touch_transition(browser, url, args.screenshots)
         browser.close()
     if failed:
         raise SystemExit(f"Failed widths: {failed}")
