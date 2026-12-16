@@ -144,6 +144,32 @@ class GateTest(unittest.TestCase):
             fake = ("B", "@[[L]] " + prefix + observed + "\nChecks: 4 passed.")
             self.check(page(assignment, fake, ("L", relay)), "fail", "missing_fresh_report")
 
+    def test_complete_head_observation_and_review_instructions(self):
+        observed = (f"- HEAD: `git rev-parse HEAD` printed `{self.second}` "
+                    "— exactly the required revision; repository state untouched.")
+        report = f"COMMIT: {self.second}\n{observed}\nChecks: 44 passed."
+        assignment, source, (_, relay) = cycle(self.second, report=report)
+        relay += (f"\nRevision under review: {self.second} — first confirm yourself "
+                  "that it is the clean HEAD before probing."
+                  f"\nReport a verdict for revision {self.second}, the full 40-character "
+                  "HEAD commit ID you verified, and results.")
+        self.check(page(assignment, source, ("L", relay)))
+        self.check(page(assignment, source, ("L", relay.replace("; repository state untouched", ""))),
+                   "fail", "missing_report")
+        for value in (self.first, self.second[:8]):
+            changed = report.replace(f"`{self.second}`", f"`{value}`")
+            self.check(page(*cycle(self.second, report=changed)), "review", "ambiguous_revision")
+
+    def test_head_guidance_cannot_replace_or_override_target(self):
+        check = "confirm that it is the clean HEAD"
+        target = f"Review {self.second}. "
+        for title in ("Review " + check, target + "\n" + check, target + check + "^",
+                      target + check + "; review HEAD", target + check + "; review refs/main",
+                      target + "HEAD then " + check, target + check + "; revision: HEAD"):
+            self.check(page(*cycle(self.second, title=title)), "review", "ambiguous_revision")
+        self.check(page(*cycle(self.second, title=target + check + "; review " + self.first)),
+                   "fail", "revision_mismatch")
+
     def test_head_observation_never_supplies_an_alternative_identity(self):
         observed = f"- HEAD: `git rev-parse HEAD` printed `{self.second}` — exactly the required revision"
         for body in (observed.replace(self.second, self.first),

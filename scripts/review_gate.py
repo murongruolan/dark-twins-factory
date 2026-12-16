@@ -18,7 +18,11 @@ BODY_REF = re.compile(r"(?<![a-z0-9])[0-9a-f]{7,}(?![a-z0-9])", re.I | re.ASCII)
 # A command result can corroborate COMMIT, but never establish it.
 HEAD_CHECK = re.compile(
     rf"(?:-\s+)?HEAD:\s+(`?)git rev-parse HEAD\1\s+printed\s+(`?)({FULL})\2"
-    r"(?:\s+[—–-]\s+exactly the required revision)?[.]?")
+    r"(?:\s+[—–-]\s+exactly the required revision)?"
+    r"(?:;\s+(?:repository state untouched|working tree clean))?[.]?")
+HEAD_GUIDANCE = re.compile(
+    r"\b(?:confirm|verify)(?: yourself)? (?:that )?it is (?:the )?clean HEAD(?=[ ,;]|\.(?!\.)|$)"
+    r"|\bfull 40-character HEAD commit ID (?:you )?(?:verified|checked)\b", re.I | re.ASCII)
 TITLE_FIELD = re.compile(r"\b(?:commit|revision|sha|parent)\s*[:：=]\s*", re.I | re.ASCII)
 VERDICT_GUIDANCE = re.compile(r"\bthis\s+exact\s+revision\s*[:：]\s*$", re.I | re.ASCII)
 
@@ -133,7 +137,7 @@ def check_titles(titles, current):
     target_seen = False
     for line in titles:
         plain = re.sub(r"[*_`]", "", line)
-        first_end = 0 if target_seen else None
+        first_end = None
         for ref in TITLE_REF.finditer(plain):
             # A full hash followed by a Git selector is not a literal object ID.
             if (not re.fullmatch(FULL, ref[0])
@@ -143,20 +147,25 @@ def check_titles(titles, current):
                 raise Fail("revision_mismatch")
             if first_end is None:
                 first_end = ref.end()
+        # Only a verified literal ID on this line can anchor HEAD guidance.
+        # Keep every other selector visible, including ones after the guidance.
+        selectors = plain
+        if first_end is not None:
+            selectors = plain[:first_end] + HEAD_GUIDANCE.sub(" ", plain[first_end:])
         if re.search(r"\b(?:HEAD\b|refs/)|\b(?:review|commit|revision|sha|parent)[\s:=]+--",
-                     plain, re.I | re.ASCII):
+                     selectors, re.I | re.ASCII):
             raise Review("ambiguous_revision")
         for field in TITLE_FIELD.finditer(plain):
             value = plain[field.end():]
             if re.match(FULL + r"\b", value, re.ASCII):
                 continue  # All hashes, not just the first, were checked above.
             # A verdict instruction may refer back to a target, not define it.
-            if (first_end is not None and first_end <= field.start()
+            if ((target_seen or (first_end is not None and first_end <= field.start()))
                     and VERDICT_GUIDANCE.search(plain[:field.end()])
                     and re.match(r"(?:ACCEPT|REJECT)\b", value, re.ASCII)):
                 continue
             raise Review("ambiguous_revision")
-        target_seen = first_end is not None
+        target_seen = target_seen or first_end is not None
 
 
 def relay(body, spec, report, current):

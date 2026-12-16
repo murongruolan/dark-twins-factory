@@ -5,7 +5,7 @@
 | 编号 | 负责人 | 状态 | 范围 |
 | --- | --- | --- | --- |
 | F16-R6 | 知远 | [真实返工已提交，交接失败并停机](docs/f16-r6.md) | candidates/v6 仅留档，不晋级；暂缓 F17 |
-| F16-G | 大肥鱼 | [4abe740 实机回放，待 G-R1](docs/f16-gate.md) | scripts/review_gate.py、tests/test_review_gate.py；仅离线研发，知远负责历史回放 |
+| F16-G | 大肥鱼、知远集成 | [离线验收完成](docs/f16-gate.md)，5/5 实机判定符合预期，108/108 | scripts/review_gate.py、tests/test_review_gate.py；未接入实时派发 |
 | F16-R5 | 知远 | [从零交付成功，审计需复核](docs/f16-r5.md)：短版本引用、额外终报，未触发返工 | drills/dispatch；练习应用仅在运行机生成，暂缓 F17 |
 | F16-R4 | 知远 | [V5 只读联演通过](docs/f16-r4.md)，复用三席，F11 pass，12 分 08 秒 | docs/f16-r4.md、candidates/v5；未验证从零开发或驳回重交 |
 | F16-U | 大肥鱼、知远联验 | [99612a9 实机验收通过](docs/f16-usage.md)，V5 用量一致，混入中断记录拒绝出账 | scripts/practice_usage.py、tests/test_practice_usage.py；知远记录回放结果 |
