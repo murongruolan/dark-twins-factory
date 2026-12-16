@@ -4,6 +4,7 @@
 
 | 编号 | 负责人 | 状态 | 范围 |
 | --- | --- | --- | --- |
+| F16-R1 | 知远 | 断电后复核、只读定位首个工具调用延迟 | scripts/practice_timing.py、tests/test_practice_timing.py、docs/f16-stock.md；不改历史记录与 F11 判据 |
 | F16 | 知远 | [超时阻塞](docs/f16-stock.md)，无裁决或终报；独立复测 44/44、4 万步通过 | [独立练习规格](drills/stock/SPEC.md)、candidates/v3；暂缓 F17 |
 | F15 | 知远 | 单席 XML 传输回显逐字符一致，完成跨会话用量核对 | [联验及用量](docs/f15-transport.md)、scripts/practice_usage.py |
 | F14 | 知远 | [V2 三席联演](docs/f14-booking.md) 自主修复通过，交接原文审计失败 | 候选版暂不晋级；下一轮检查转义、回执和首行裁决 |

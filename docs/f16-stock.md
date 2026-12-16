@@ -21,3 +21,9 @@ python3 -B drills/stock/verify_delivery.py "$CLONE"
 ## 下轮先处理
 
 两次委派均包含完整派发正文，比较符和不同商品名保真，但首行多带原路由前缀，F11 返回 fail / missing_spec_line，rounds=0。实现报告的点名出现在版本和父版本之后，不在首行。保留原证据。下一轮先验证首行路由、分段耗时与审查席首个动作延迟，再决定是否启动 F17。
+
+## F16-R1 · 断电后复核
+
+研发仓断电前提交 fdf605f 与远端一致，本地 Git 对象检查通过。Windows 回归 83/83，含新增的会话轮换与缺失数据测试。运行机尚待重连，不能据此确认虚拟机磁盘状态。
+
+用运行用户在研发工具副本执行 `python3 -B -m scripts.practice_timing "$DRILL"`，DRILL 为本次练习独占的工作目录。只查询本地 OpenCode 数据库，不输出正文和会话标识。按每个会话中的 user 记录划分回合，start_ms 为本地记录的 Unix 毫秒时间，assistant_ms、first_tool_ms 和 elapsed_ms 均是相对该起点的毫秒数。首个工具记录不代表工具已完成；无记录返回 null，不记作零耗时。finished 仅指模型回合正常停止，不等同于交付成功。须另与房间派发、交审、裁决时间对照，不能从延迟直接推断服务商故障。
