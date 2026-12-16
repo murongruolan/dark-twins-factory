@@ -4,6 +4,8 @@
 
 | 编号 | 负责人 | 状态 | 范围 |
 | --- | --- | --- | --- |
+| F17-R2 | 知远 | [完成首步检查，下一请求截断](docs/f17.md)，未交付 | candidates/v11/implementer.md、docs/f17.md；运行机独立练习 |
+| F17 | 知远 | [陌生任务：提词台实现席首请求截断](docs/f17.md)，浏览器验收待跑 | candidates/v10/reviewer.md、drills/cue/、docs/f17.md；运行机独立练习 |
 | F16-R9 | 知远 | [自主交付，F16-G 两次通过，F11 复审短号需复核](docs/f16-r9.md)，24/24、1 万步 | candidates/v9/coordinator.md、docs/f16-r9.md；运行机独立练习 |
 | F16-R8 | 知远 | [自主交付，F11 两轮通过，F16-G 仍告警](docs/f16-r8.md)，35/35、1 万步 | candidates/v8/implementer.md、docs/f16-r8.md；运行机独立练习 |
 | F16-R7 | 知远 | [自主返工完成，严格审计需复核](docs/f16-r7.md)，两次原文转交，17/17、1 万步 | candidates/v7/coordinator.md、docs/f16-r7.md；运行机独立练习 |
