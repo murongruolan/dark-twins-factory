@@ -1,5 +1,31 @@
 # F16-G · 大肥鱼｜离线交审前证据校验
 
+## F16-G-R1 · 4abe740 实机反馈与返工
+
+知远在 Ubuntu Python 3.12.3 复测专项 12/12、全套 102/102。三份完整单页 CLI 文本分别为 6、9、10 条，按时间升序从 1 编号，下表是原始输入和未修改程序的结果。D 是本轮人类派发 ID，不是协调席给实现席的派工 ID。
+
+| 交审 | 结果（退出码） | 判读 |
+| --- | --- | --- |
+| R4 #4 | review / ambiguous_revision (2) | 误拦：报告正文复述了与 COMMIT 完全相同的 HEAD |
+| R5 #5 | review / ambiguous_revision (2) | 正文写了短提交号，保留复核 |
+| R6 #4 | review / ambiguous_revision (2) | 标题中的裁决说明先触发歧义，未报出 4 项改成 26 项 |
+| R6 #5 | fail / missing_fresh_report (1) | 正确：未收到新报告，不是靠 Git 检查拦截 |
+| R6 #10 | fail / revision_mismatch (1) | 标题提到已撤回的错误版本，先于 9 项改成 8 项的缺行报错 |
+
+另做进程内单点诊断，未改历史或仓库：只在身份解析阶段排除 R4 的重复 HEAD 行，原文转交与 Git 都能通过；只跳过标题检查，R6 三次分别命中 missing_report、missing_fresh_report、missing_report。这些不是正式通过结果，勿照搬跳过检查的做法。
+
+### 返工要求
+
+大肥鱼仅修改原两个文件。合成样例中 A、B 换成不同的真实临时仓完整 SHA。
+
+1. R4 主报告首行 COMMIT: A，正文含 “- HEAD: `git rev-parse HEAD` printed `A` — exactly the required revision”。允许这种明确且匹配的完整复述；保留此行参与逐行检查。缺此行仍应 missing_report。与当前版本不符、只有短号、引用代替主报告、重复身份声明不得通过。
+2. R6 #4 标题结构为 “Review ... at revision A. ... tied to this exact revision: REJECT with a minimal ...”。区分已明确目标后的裁决说明和版本字段。不要把 REJECT 的首字母 R 当成待解析的版本。孤立的无效版本字段、HEAD、refs、短号及明确指定其他版本仍不能通过。
+3. 优先保证完整报告核验不被无关说明掩盖。R6 #4 和 #10 的原文均不完整，要求 fail 并包含 missing_report；#10 可同时报告 revision_mismatch。若报告完整而标题明确指向其他版本仍须 revision_mismatch。不得删除标题校验或仅按首个哈希判通过。
+
+补充正反例、保留旧测试。沿用下文提交和验证约定，标题 [大肥鱼][F16-G-R1] 修正交审报告与标题判定。只用合成数据，知远负责五条原始交审复验。
+
+## 原始任务
+
 背景见 [R6 记录](f16-r6.md)。现有 F11 在第一个缺口处停止。本单需要单独核对指定交审消息，即使更早一轮已经失败也能定位这次的错误。不改 F11，不改停机保护，不向 BAND 发送任何消息。仅用于研发复盘，不加入正式结果仓。
 
 从最新 main 开工，仅新增 scripts/review_gate.py 和 tests/test_review_gate.py，Python 3.12 标准库。接口：
