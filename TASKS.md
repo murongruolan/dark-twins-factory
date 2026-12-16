@@ -4,6 +4,7 @@
 
 | 编号 | 负责人 | 状态 | 范围 |
 | --- | --- | --- | --- |
+| F16-R5 | 知远 | [从零交付成功，审计需复核](docs/f16-r5.md)：短版本引用、额外终报，未触发返工 | drills/dispatch；练习应用仅在运行机生成，暂缓 F17 |
 | F16-R4 | 知远 | [V5 只读联演通过](docs/f16-r4.md)，复用三席，F11 pass，12 分 08 秒 | docs/f16-r4.md、candidates/v5；未验证从零开发或驳回重交 |
 | F16-U | 大肥鱼、知远联验 | [99612a9 实机验收通过](docs/f16-usage.md)，V5 用量一致，混入中断记录拒绝出账 | scripts/practice_usage.py、tests/test_practice_usage.py；知远记录回放结果 |
 | F16-R3 | 知远 | [显式发送两次单点成功，第二次回合结算重复](docs/f16-r3.md) | candidates/v5/coordinator.md 静态通过，未部署；F17 仍暂缓 |
