@@ -130,6 +130,61 @@ class GateTest(unittest.TestCase):
         self.check(page(assignment, source, ("L", review.replace("\n", " \r\n  \r\n  ")
                                             .replace("Checks:", "RESULTS\nChecks:"))))
 
+    def test_matching_head_observation_is_still_required_verbatim(self):
+        observed = f"- HEAD: `git rev-parse HEAD` printed `{self.second}` — exactly the required revision"
+        report = f"COMMIT: {self.second}\nPARENT: {self.first}\n{observed}\nChecks: 4 passed."
+        assignment, source, (_, relay) = cycle(self.second, report=report)
+        self.check(page(assignment, source, ("L", relay)))
+        for replacement in ("", observed.replace("printed", "returned"),
+                            observed.replace(self.second, self.first)):
+            changed = relay.replace(observed, replacement)
+            self.check(page(assignment, source, ("L", changed)), "fail", "missing_report")
+        # Even a matching observation is not a primary identity on its own.
+        for prefix in ("Example:\n", "> ", ""):
+            fake = ("B", "@[[L]] " + prefix + observed + "\nChecks: 4 passed.")
+            self.check(page(assignment, fake, ("L", relay)), "fail", "missing_fresh_report")
+
+    def test_head_observation_never_supplies_an_alternative_identity(self):
+        observed = f"- HEAD: `git rev-parse HEAD` printed `{self.second}` — exactly the required revision"
+        for body in (observed.replace(self.second, self.first),
+                     observed.replace(self.second, self.second[:9]),
+                     observed + "\n" + observed, observed + f"\nCOMMIT: {self.second}",
+                     observed + f"\nPARENT: {self.first}", "> " + observed,
+                     f"Different revision __{self.first}__ in prose",
+                     "```\n" + observed + "\n```", f"Short revision: `{self.second[:9]}`"):
+            report = f"COMMIT: {self.second}\nChecks: 4 passed.\n{body}"
+            self.check(page(*cycle(self.second, report=report)), "review", "ambiguous_revision")
+
+    def test_verdict_guidance_requires_an_earlier_explicit_target(self):
+        target = f"Review the implementation at revision {self.second}."
+        guidance = "Return a verdict tied to this exact revision: REJECT with a minimal reproduction."
+        for sep in (" ", "\n"):
+            self.check(page(*cycle(self.second, title=target + sep + guidance)))
+        for title in ("Review revision: REJECT", "Review " + guidance,
+                      "Review " + guidance + " " + target, target + " revision: REJECT",
+                      target + " revision: invalid", target + " revision: HEAD",
+                      target + " revision: refs/heads/main", target + " revision: " + self.second[:9],
+                      target + " " + guidance + " SHA: HEAD"):
+            self.check(page(*cycle(self.second, title=title)), "review", "ambiguous_revision")
+        for suffix in ("^", "~1", ":path", "@{1}", "..HEAD"):
+            self.check(page(*cycle(self.second, title=f"Review revision: {self.second}{suffix}")),
+                       "review", "ambiguous_revision")
+        self.check(page(*cycle(self.second, title=target + " " + guidance + " Review " + self.first)),
+                   "fail", "revision_mismatch")
+
+    def test_report_fidelity_before_review_title_diagnostics(self):
+        title = (f"Review at revision {self.second}. Return a verdict tied to this exact "
+                 "revision: REJECT with a minimal reproduction.")
+        withdrawn = f"Review at revision {self.second}. Withdrawn: {self.first}."
+        for heading, old, new in ((title, 4, 26), (withdrawn, 9, 8), ("Review HEAD", 4, 26)):
+            report = f"COMMIT: {self.second}\nChecks: {old} passed."
+            assignment, source, (_, relay) = cycle(self.second, title=heading, report=report)
+            altered = ("L", relay.replace(f"{old} passed", f"{new} passed"))
+            self.check(page(assignment, source, altered), "fail", "missing_report")
+            self.check(page(assignment, source, altered, ("L", relay)),
+                       "fail", "missing_fresh_report", target="4")
+        self.check(page(*cycle(self.second, title=withdrawn)), "fail", "revision_mismatch")
+
     def test_target_revision_is_not_the_parent(self):
         self.check(page(*cycle(self.second, self.first, "Review commit " + self.first)),
                    "fail", "revision_mismatch")

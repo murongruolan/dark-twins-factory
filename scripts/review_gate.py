@@ -14,6 +14,13 @@ PARENT = re.compile(rf"PARENT:[ \t]+({FULL})")
 # Use ASCII token boundaries: a SHA may sit next to Chinese prose.
 TITLE_REF = re.compile(r"\b[0-9a-f]{7,}[a-z0-9]*\b", re.I | re.ASCII)
 FIELD = re.compile(r"(?:COMMIT|PARENT)\s*[:：]", re.I)
+BODY_REF = re.compile(r"(?<![a-z0-9])[0-9a-f]{7,}(?![a-z0-9])", re.I | re.ASCII)
+# A command result can corroborate COMMIT, but never establish it.
+HEAD_CHECK = re.compile(
+    rf"(?:-\s+)?HEAD:\s+(`?)git rev-parse HEAD\1\s+printed\s+(`?)({FULL})\2"
+    r"(?:\s+[—–-]\s+exactly the required revision)?[.]?")
+TITLE_FIELD = re.compile(r"\b(?:commit|revision|sha|parent)\s*[:：=]\s*", re.I | re.ASCII)
+VERDICT_GUIDANCE = re.compile(r"\bthis\s+exact\s+revision\s*[:：]\s*$", re.I | re.ASCII)
 
 
 def single(body):
@@ -41,8 +48,17 @@ def primary(body):
         tail = tail[1:]
     if not tail or audit.SUMMARY_LABEL.match(opening(tail)):
         raise Review("ambiguous_report")
-    if (any(FIELD.match(opening([line])) for line in tail)
-            or audit.hashes(tail) or audit.SHORT.search("\n".join(tail))):
+    repeated = False
+    for line in tail:
+        check = HEAD_CHECK.fullmatch(line)
+        if check:
+            if repeated or check[3].lower() != current.lower() or line not in audit.unquoted(tail):
+                raise Review("ambiguous_revision")
+            repeated = True
+        elif (FIELD.match(opening([line])) or BODY_REF.search(line)
+              or re.match(r"HEAD\s*[:：]", opening([line]), re.I)):
+            raise Review("ambiguous_revision")
+    if audit.SHORT.search("\n".join(tail)):
         raise Review("ambiguous_revision")
     return current.lower(), parent.lower() if parent else None
 
@@ -114,17 +130,33 @@ def reject_replay(older, lead, builder, reviewer, current):
 
 
 def check_titles(titles, current):
+    target_seen = False
     for line in titles:
-        plain = re.sub(r"[*_\x60]", "", line)
-        for token in TITLE_REF.findall(plain):
-            if not re.fullmatch(FULL, token):
+        plain = re.sub(r"[*_`]", "", line)
+        first_end = 0 if target_seen else None
+        for ref in TITLE_REF.finditer(plain):
+            # A full hash followed by a Git selector is not a literal object ID.
+            if (not re.fullmatch(FULL, ref[0])
+                    or re.match(r"[~^]|@\{|:\S|\.\.", plain[ref.end():])):
                 raise Review("ambiguous_revision")
-            if token.lower() != current:
+            if ref[0].lower() != current:
                 raise Fail("revision_mismatch")
-        if re.search(r"\b(?:review|commit|revision|sha|parent)[\s:=]+(?:HEAD\b|refs/|--)"
-                     r"|\b(?:commit|revision|sha|parent)\s*[:=]\s*(?![0-9a-f]{40}\b)\S",
+            if first_end is None:
+                first_end = ref.end()
+        if re.search(r"\b(?:HEAD\b|refs/)|\b(?:review|commit|revision|sha|parent)[\s:=]+--",
                      plain, re.I | re.ASCII):
             raise Review("ambiguous_revision")
+        for field in TITLE_FIELD.finditer(plain):
+            value = plain[field.end():]
+            if re.match(FULL + r"\b", value, re.ASCII):
+                continue  # All hashes, not just the first, were checked above.
+            # A verdict instruction may refer back to a target, not define it.
+            if (first_end is not None and first_end <= field.start()
+                    and VERDICT_GUIDANCE.search(plain[:field.end()])
+                    and re.match(r"(?:ACCEPT|REJECT)\b", value, re.ASCII)):
+                continue
+            raise Review("ambiguous_revision")
+        target_seen = first_end is not None
 
 
 def relay(body, spec, report, current):
@@ -136,11 +168,10 @@ def relay(body, spec, report, current):
     for line in spec:
         pos = body.index(line, pos) + 1
     headers = extra[:pos - len(spec)]
-    check_titles(headers, current)
     if not re.match(r"Review\b", opening(body), re.I) and body[0] != spec[0]:
         raise Review("ambiguous_handoff")
     surplus = consume(body[pos:], report, "missing_report")
-    check_titles(surplus, current)
+    check_titles(headers + surplus, current)
 
 
 def verify(page, dispatch_id, review_id, lead, builder, reviewer, repo):
