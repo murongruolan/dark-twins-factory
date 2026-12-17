@@ -11,6 +11,10 @@
 | F21-R1 | 知远 | [短任务 7 分 31 秒通过](docs/f21.md)，六条消息、一次交审、一次终报、无重复结算 | candidates/v15/、docs/f21.md、运行机独立练习 |
 | F22 | 知远 | 缺件时正确拒收，终报只发给派工人一次；交审首行残留地址 | docs/f22.md、运行机独立练习 |
 | F22-R1 | 知远 | [阻塞投递练习 5 分 23 秒通过](docs/f22.md)，交审证据通过，候选版本按预期拒收 | candidates/v16/coordinator.md、docs/f22.md、运行机独立练习 |
+| F23 | 知远 | 实现席请求 504，未产出；单席重启未续作 | docs/f23.md、运行机独立练习 |
+| F23-R1 | 知远 | 4 轮交审证据通过，4 次拒收；末版超时未交审 | candidates/v17/implementer.md、docs/f23.md、运行机独立练习 |
+| F23-V | 知远 | 冻结 R1 末版只读复核，发现导入状态不一致，正确阻塞 | docs/f23.md、运行机独立练习 |
+| F23-R2 | 知远 | [S1 修复版公开 8/8、独立复测通过](docs/f23.md)，审查席异常终止，缺裁决，未晋级 | docs/f23.md、运行机独立练习 |
 | F20 | 知远 | [工具已更新，toy 通过，Exposure S1 彩排阻塞](docs/f20.md)：公开 8/8，独立多区间计划超时 | docs/f20.md、运行机官方题包与彩排目录；不建立正式结果仓 |
 | F19 | 知远 | [首轮阻塞，澄清后连续两次交付](docs/f19.md)，跨版回归及最终 17/17 通过 | drills/counter/NOTE.md、KITCHEN.md、verify_upgrade.py、verify_delivery.py（可选端口），docs/f19.md，运行机独立练习 |
 | F18 | 知远 | [全栈交付 17 分 04 秒，双轮审计及独立验收通过](docs/f18.md) | drills/counter/、docs/f18.md、运行机独立练习 |
