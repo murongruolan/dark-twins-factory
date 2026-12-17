@@ -7,6 +7,8 @@
 | F20-R2 | 知远 | S1 彩排完成，样例 8/8，独立复现四项问题，阻塞，未晋级 | candidates/v12/、docs/f20-r2.md、运行机独立练习 |
 | F20-R3 | 知远 | 两次返工，独立补测通过，末次复审超时，未晋级 | candidates/v13/、docs/f20-r3.md、运行机独立练习 |
 | F20-R4 | 知远 | S1 两轮返工后补测通过，缺末次复审且终报错投，阻塞；寻址修订待实测 | candidates/v14/、docs/f20-r4.md、运行机独立练习 |
+| F21 | 知远 | 终报唯一且正确投递，但越级交审、重复结算触发保护 | docs/f21.md、运行机独立练习 |
+| F21-R1 | 知远 | [短任务 7 分 31 秒通过](docs/f21.md)，六条消息、一次交审、一次终报、无重复结算 | candidates/v15/、docs/f21.md、运行机独立练习 |
 | F20 | 知远 | [工具已更新，toy 通过，Exposure S1 彩排阻塞](docs/f20.md)：公开 8/8，独立多区间计划超时 | docs/f20.md、运行机官方题包与彩排目录；不建立正式结果仓 |
 | F19 | 知远 | [首轮阻塞，澄清后连续两次交付](docs/f19.md)，跨版回归及最终 17/17 通过 | drills/counter/NOTE.md、KITCHEN.md、verify_upgrade.py、verify_delivery.py（可选端口），docs/f19.md，运行机独立练习 |
 | F18 | 知远 | [全栈交付 17 分 04 秒，双轮审计及独立验收通过](docs/f18.md) | drills/counter/、docs/f18.md、运行机独立练习 |
