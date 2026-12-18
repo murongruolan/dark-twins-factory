@@ -18,7 +18,9 @@
 | F23-V2 | 知远 | [S1 冻结练习版 a0891a51 通过只读验收](docs/f23.md#f23-v2)，可作为 S2 练习基线；非正式交付 | docs/f23.md、运行机独立练习 |
 | F24 | 知远 | [S2 练习阻塞](docs/f24.md)：S1 未变，公开 8/8 + 12/12；导入阻塞查询、交审混入旧版本、重复结算触发保护，无终报 | docs/f24.md、运行机独立练习 |
 | F25 | 知远 | [连续返工离线回放通过](docs/f25.md)，3/3 交审证据，122/122 测试；重复结算保护保留 | candidates/v18/coordinator.md、tests/test_coordinator_relay.py、docs/f25.md、运行机离线回放 |
-| F24-R1 | 知远 | 进行中：从冻结末版另起 S2 练习，复验变化历史、并发导入与页面状态 | docs/f24.md、运行机独立练习 |
+| F24-R1 | 知远 | [原始规格丢失，唯一阻塞终报，未交审](docs/f24.md#f24-r1)；单次导入和页面已改善，双导入仍超时 | docs/f24.md、运行机独立练习 |
+| F25-R1 | 知远 | [V19 当前收件与原文隔离保存](docs/f25.md)，Ubuntu 专项 7/7，恢复交审模拟通过 | candidates/v19/coordinator.md、tests/test_coordinator_relay.py、docs/f25.md、运行机独立练习 |
+| F24-R2 | 知远 | 已派发：复现修复与复审，核对交审、裁决与结算 | docs/f24.md、运行机独立练习 |
 | F20 | 知远 | [工具已更新，toy 通过，Exposure S1 彩排阻塞](docs/f20.md)：公开 8/8，独立多区间计划超时 | docs/f20.md、运行机官方题包与彩排目录；不建立正式结果仓 |
 | F19 | 知远 | [首轮阻塞，澄清后连续两次交付](docs/f19.md)，跨版回归及最终 17/17 通过 | drills/counter/NOTE.md、KITCHEN.md、verify_upgrade.py、verify_delivery.py（可选端口），docs/f19.md，运行机独立练习 |
 | F18 | 知远 | [全栈交付 17 分 04 秒，双轮审计及独立验收通过](docs/f18.md) | drills/counter/、docs/f18.md、运行机独立练习 |

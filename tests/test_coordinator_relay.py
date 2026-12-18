@@ -1,21 +1,25 @@
 """Exercise the exact generic assembly example shipped in the mandate."""
 import json
+import os
 from pathlib import Path
 import sqlite3
+import tempfile
 import unittest
+from unittest.mock import patch
 
 from scripts.turn_guard import repeated
 
 
-def load_relay():
-    path = Path(__file__).resolve().parents[1] / "candidates/v18/coordinator.md"
+def load_relay(version="v18", name="relay"):
+    path = Path(__file__).resolve().parents[1] / "candidates" / version / "coordinator.md"
     source = path.read_text(encoding="utf-8").split("```python\n")[1].split("\n```")[0]
     namespace = {}
     exec(compile(source, str(path), "exec"), namespace)
-    return namespace["relay"]
+    return namespace[name]
 
 
 relay = load_relay()
+prepare = load_relay("v19", "prepare")
 TASK = "Preserve &amp; and $(text).\nRepeat\nRepeat"
 A, B, C = (x * 40 for x in "abc")
 
@@ -30,6 +34,51 @@ def add(rows, sender, recipient, body):
 
 def run(rows, head=A):
     return relay(rows[::-1], rows[-1]["id"], "U", "L", "B", "R", head)
+
+
+@unittest.skipUnless(os.name == "posix", "POSIX seat workspace")
+class BriefRelayTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        temp = patch("tempfile.gettempdir", return_value=folder.name)
+        temp.start()
+        self.addCleanup(temp.stop)
+
+    def deliver(self, i, sender, body, head=A, room="first", route="@org/lead"):
+        item = dict(chat_id=room, message_id=i, sender_id=sender, sender_handle="user",
+                    enqueued_at=123, sender_type="User" if sender == "U" else "Agent",
+                    content=route + " " + body, general_room_message=False)
+        brief = dict(target=dict(agent_id="L", handle="org/lead"), messages=dict(items=[item]))
+        return prepare(brief, room, i, "U", "B", "R", head)
+
+    def test_restore_from_current_message_only(self):
+        self.assertEqual(self.deliver("0", "U", TASK), ("B", "Implement\n" + TASK))
+        for head in (A, B, C):
+            report = f"COMMIT: {head}\nChecks\n  line"
+            target, text = self.deliver(head, "B", report, head, route="@[[L]]")
+            self.assertEqual((target, text.split("\n", 2)[2]), ("R", TASK + "\n" + report))
+            with self.assertRaises(FileExistsError):
+                self.deliver(head, "B", report, head)
+            reject = "REJECT " + head + "\nReason"
+            self.assertEqual(self.deliver("r" + head, "R", reject, head),
+                             ("B", "Implement\n" + TASK + "\n" + reject))
+
+    def test_no_crossover_or_out_of_order_sends(self):
+        self.deliver("0", "U", TASK)
+        with self.assertRaises(FileNotFoundError):
+            self.deliver("1", "B", "COMMIT: " + A, room="other")
+        with self.assertRaises(ValueError):
+            self.deliver("2", "R", "REJECT " + A)
+        with self.assertRaises(ValueError):
+            self.deliver("3", "B", "COMMIT: " + B)
+        with self.assertRaises(ValueError):
+            self.deliver("4", "B", "COMMIT: " + A, route="@wrong")
+        self.deliver("5", "B", "COMMIT: " + A)
+        with self.assertRaises(ValueError):
+            self.deliver("6", "R", "REJECT " + B, B)
+        self.deliver("7", "U", "New")
+        self.assertTrue(self.deliver("8", "B", "COMMIT: " + A)[1].endswith("\nNew\nCOMMIT: " + A))
 
 
 class RelayTest(unittest.TestCase):
