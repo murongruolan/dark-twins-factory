@@ -26,7 +26,7 @@
 | F24-R5 | 知远 | [同批 50 路导入零超时；合法导出跨 256 MiB 被拒，混合读写超时，阻塞](docs/f24.md#f24-r5) | candidates/v22/implementer.md、docs/f24.md、运行机独立练习 |
 | F24-R6 | 知远 | [原型改善迁移与首读，但冷导入 14/50 超时；监控中断，唯一阻塞终报已送达](docs/f24.md#f24-r6) | docs/f24.md、运行机独立练习 |
 | F24-R7 | 知远 | [实现席 502，单席重启未续作，保留 13 个未提交文件](docs/f24.md#f24-r7) | docs/f24.md、运行机独立练习 |
-| F24-R7-R1 | 知远 | 从 R7 文件快照另开练习房间，人工恢复，不计自主续作 | docs/f24.md、运行机独立练习 |
+| F24-R7-R1 | 知远 | [人工恢复后完整转交，首个实现请求遇上游错误，快照完好，阻塞](docs/f24.md#f24-r7-r1) | docs/f24.md、运行机独立练习 |
 | F26 | 大肥鱼 | [待转交：监控失联后的安全停机与离线测试](docs/f26-guard.md) | 知远派单 docs/f26-guard.md；大肥鱼 scripts/turn_guard.py、tests/test_turn_guard.py |
 | F27 | 清然 | [待转交：工厂运行成绩单](docs/f27-scorecard.md) | 知远派单 docs/f27-scorecard.md；清然 scripts/run_scorecard.py、tests/test_run_scorecard.py |
 | F20 | 知远 | [工具已更新，toy 通过，Exposure S1 彩排阻塞](docs/f20.md)：公开 8/8，独立多区间计划超时 | docs/f20.md、运行机官方题包与彩排目录；不建立正式结果仓 |
