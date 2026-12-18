@@ -23,7 +23,7 @@
 | F24-R2 | 知远 | [公开 8/8 + 12/12，独立复现四份无关历史并发超时](docs/f24.md#f24-r2)；正确拒收，未晋级 | docs/f24.md、运行机独立练习 |
 | F24-R3 | 知远 | [四路冷导入 6.986 秒；50 份独立历史仍有 45 份超时，未晋级](docs/f24.md#f24-r3) | candidates/v20/implementer.md、docs/f24.md、运行机独立练习 |
 | F24-R4 | 知远 | [换席复现，替代原型未达标，未交审](docs/f24.md#f24-r4) | candidates/v21/implementer.md、candidates/v21/reviewer.md、docs/f24.md、运行机独立练习 |
-| F24-R5 | 知远 | 验证构建环境，要求先度量性能原型再决定集成 | candidates/v22/implementer.md、docs/f24.md、运行机独立练习 |
+| F24-R5 | 知远 | [同批 50 路导入零超时；合法导出跨 256 MiB 被拒，混合读写超时，阻塞](docs/f24.md#f24-r5) | candidates/v22/implementer.md、docs/f24.md、运行机独立练习 |
 | F20 | 知远 | [工具已更新，toy 通过，Exposure S1 彩排阻塞](docs/f20.md)：公开 8/8，独立多区间计划超时 | docs/f20.md、运行机官方题包与彩排目录；不建立正式结果仓 |
 | F19 | 知远 | [首轮阻塞，澄清后连续两次交付](docs/f19.md)，跨版回归及最终 17/17 通过 | drills/counter/NOTE.md、KITCHEN.md、verify_upgrade.py、verify_delivery.py（可选端口），docs/f19.md，运行机独立练习 |
 | F18 | 知远 | [全栈交付 17 分 04 秒，双轮审计及独立验收通过](docs/f18.md) | drills/counter/、docs/f18.md、运行机独立练习 |
