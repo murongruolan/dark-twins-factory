@@ -17,6 +17,8 @@
 | F23-R2 | 知远 | [S1 修复版公开 8/8、独立复测通过](docs/f23.md)，审查席异常终止，缺裁决，未晋级 | docs/f23.md、运行机独立练习 |
 | F23-V2 | 知远 | [S1 冻结练习版 a0891a51 通过只读验收](docs/f23.md#f23-v2)，可作为 S2 练习基线；非正式交付 | docs/f23.md、运行机独立练习 |
 | F24 | 知远 | [S2 练习阻塞](docs/f24.md)：S1 未变，公开 8/8 + 12/12；导入阻塞查询、交审混入旧版本、重复结算触发保护，无终报 | docs/f24.md、运行机独立练习 |
+| F25 | 知远 | [连续返工离线回放通过](docs/f25.md)，3/3 交审证据，122/122 测试；重复结算保护保留 | candidates/v18/coordinator.md、tests/test_coordinator_relay.py、docs/f25.md、运行机离线回放 |
+| F24-R1 | 知远 | 进行中：从冻结末版另起 S2 练习，复验变化历史、并发导入与页面状态 | docs/f24.md、运行机独立练习 |
 | F20 | 知远 | [工具已更新，toy 通过，Exposure S1 彩排阻塞](docs/f20.md)：公开 8/8，独立多区间计划超时 | docs/f20.md、运行机官方题包与彩排目录；不建立正式结果仓 |
 | F19 | 知远 | [首轮阻塞，澄清后连续两次交付](docs/f19.md)，跨版回归及最终 17/17 通过 | drills/counter/NOTE.md、KITCHEN.md、verify_upgrade.py、verify_delivery.py（可选端口），docs/f19.md，运行机独立练习 |
 | F18 | 知远 | [全栈交付 17 分 04 秒，双轮审计及独立验收通过](docs/f18.md) | drills/counter/、docs/f18.md、运行机独立练习 |
