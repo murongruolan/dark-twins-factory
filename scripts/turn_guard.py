@@ -1,5 +1,6 @@
 """Fail closed on a stuck practice run. Use only with dedicated Band seats."""
 import argparse
+from contextvars import ContextVar
 import re
 import sqlite3
 import subprocess
@@ -8,9 +9,24 @@ from pathlib import Path
 from uuid import UUID
 
 
+CALL_LIMIT = 10
+STOP_BUDGET = 90
+STOP_ROUNDS = 3
+BACKOFF = 2
+# Do not change jam(*args): room_usage and toy_relay also use it. Scope a
+# tighter deadline to this seat only, including the gap between read and stop.
+_call_deadline = ContextVar("guard_call_deadline", default=None)
+
+
 def jam(*args):
+    timeout = CALL_LIMIT
+    deadline = _call_deadline.get()
+    if deadline is not None:
+        timeout = min(timeout, deadline - time.monotonic())
+        if timeout <= 0:
+            raise TimeoutError("stop budget exhausted")
     return subprocess.run(
-        ["jam", *args], capture_output=True, text=True, check=True, timeout=10
+        ["jam", *args], capture_output=True, text=True, check=True, timeout=timeout
     ).stdout
 
 
@@ -21,13 +37,44 @@ def open_db():
     return sqlite3.connect(path.as_uri() + "?mode=ro", uri=True, timeout=2)
 
 
+class UnsafeBinding(ValueError):
+    """Do not attempt a peer-wide stop for this seat in this shutdown."""
+
+
 def binding(output, room):
-    # jam stop is peer-wide, never stop a peer serving another room.
-    rows = re.findall(r"\broom=(\S+) uuid=(\S+)", output)
-    active = [(r, s) for r, s in rows if r != "(parked)"]
-    if len(active) != 1 or active[0][0] != room:
-        raise ValueError("expected a dedicated single-room peer")
-    return active[0][1]
+    # Parse every nonempty line, not just occurrences of room=... uuid=....
+    # A partial or unrecognised row can conceal a second room. Fail closed on
+    # format drift, even at the cost of requiring an operator to stop the seat.
+    active_rooms = 0
+    unreadable = False
+    session = None
+    for line in output.splitlines():
+        fields = line.split()
+        if not fields:
+            continue
+        keys = {}
+        for field in fields:
+            match = re.fullmatch(r"(room|uuid)=(\(parked\)|[a-zA-Z0-9_.:-]+)", field)
+            if match:
+                key, value = match.groups()
+                if key in keys or (key == "uuid" and value == "(parked)"):
+                    unreadable = True
+                keys[key] = value
+                if key == "room" and value != "(parked)":
+                    active_rooms += 1
+                    if value != room or active_rooms > 1:
+                        raise UnsafeBinding("not a dedicated seat for this room")
+            elif re.search(r"\b(?:room|uuid)\b", field, re.IGNORECASE):
+                unreadable = True
+        if keys.keys() != {"room", "uuid"}:
+            unreadable = True
+        if keys.get("room") == room:
+            session = keys.get("uuid")
+    # Do not return early on a malformed line: the rest of an incomplete
+    # snapshot can still prove an explicit conflict, but cannot prove safety.
+    if unreadable or session is None:
+        raise ValueError("incomplete or missing room binding")
+    return session
 
 
 def repeated(db, session):
@@ -43,13 +90,44 @@ def repeated(db, session):
 
 def stop_all(room, peers, reason):
     print("BLOCKED:", reason, flush=True)
-    for peer in peers:
-        try:
-            binding(jam("sessions", "--as", peer), room)
-            jam("stop", "--as", peer)
-            print("stop acknowledged:", peer, flush=True)
-        except (ValueError, subprocess.SubprocessError, OSError):
-            print("stop unconfirmed:", peer, flush=True)
+    end = time.monotonic() + STOP_BUDGET
+    # Pending is deliberately not "stopped", even after a timed-out stop.
+    states = dict.fromkeys(peers, "stop unconfirmed")
+    for round_no in range(STOP_ROUNDS):
+        pending = [p for p, status in states.items() if status == "stop unconfirmed"]
+        now = time.monotonic()
+        if not pending or now >= end:
+            break
+        # Give each remaining round, and each seat in this round, a share of
+        # the time. A slow first peer cannot spend all 90 s before its peers
+        # get a first binding check. Unused time is available to later seats.
+        rounds_left = STOP_ROUNDS - round_no
+        round_end = now + (end - now) / rounds_left
+        for index, peer in enumerate(pending):
+            now = time.monotonic()
+            if now >= round_end:
+                break
+            peer_end = now + (round_end - now) / (len(pending) - index)
+            token = _call_deadline.set(min(end, peer_end))
+            try:
+                binding(jam("sessions", "--as", peer), room)
+                if time.monotonic() < peer_end:
+                    # check=True: zero exit acknowledges this command, not
+                    # quiescence of every downstream worker or future rebind.
+                    jam("stop", "--as", peer)
+                    states[peer] = "stop acknowledged"
+            except UnsafeBinding:
+                states[peer] = "stop skipped (unsafe binding)"
+            except (ValueError, subprocess.SubprocessError, OSError):
+                pass  # Never log raw CLI output or exception detail.
+            finally:
+                _call_deadline.reset(token)
+        if rounds_left > 1 and "stop unconfirmed" in states.values():
+            delay = min(BACKOFF, end - time.monotonic())
+            if delay > 0:
+                time.sleep(delay)
+    for peer, status in states.items():
+        print(status + ":", peer, flush=True)
     return 1
 
 
