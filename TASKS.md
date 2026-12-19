@@ -33,8 +33,8 @@
 | F24-R7-R4 | 知远 | [返工版 65677dd 公开 20/20，原拒收样本复测通过；缺末版独立裁决，阻塞](docs/f24.md#f24-r7-r4) | docs/f24.md、运行机独立练习 |
 | F24-V | 知远 | [冻结 65677dd 只读复审拒收：公开 20/20，满容量冷导入三次超过 48 秒，S2 阻塞](docs/f24.md#f24-v) | docs/f24.md、运行机独立练习 |
 | F24-R8 | 知远 | [末版 531aab9 公开 20/20，缺独立裁决；两份不同大历史并发导入两次超时，S2 阻塞](docs/f24.md#f24-r8) | docs/f24.md、运行机独立预检与练习 |
-| F24-R9 | 知远 | [88d286f 双路冷导入独立复测通过，四路超时，已派修](docs/f24.md#f24-r9) | docs/f24.md、运行机独立预检与练习 |
-| F26 | 大肥鱼 | [89feb30 代码验收通过，三席只读联验、10 组模拟停机通过；未切换当前守护器](docs/f26-guard.md) | 知远派单 docs/f26-guard.md；大肥鱼 scripts/turn_guard.py、tests/test_turn_guard.py |
+| F24-R9 | 知远 | [e9d903a 公开 20/20，重复四路通过；四份不同大历史两轮各超时两路，阻塞](docs/f24.md#f24-r9) | docs/f24.md、运行机独立预检与练习 |
+| F26 | 大肥鱼 | [89feb30 已于 R9 后部署，专项 18/18，三席只读联验、10 组模拟停机通过；未实停](docs/f26-guard.md) | 知远派单 docs/f26-guard.md；大肥鱼 scripts/turn_guard.py、tests/test_turn_guard.py |
 | F27 | 清然 | [442459c 验收通过，R8 真实摘要回放通过，合并后 Ubuntu 全套 147/147](docs/f27-scorecard.md) | 知远派单 docs/f27-scorecard.md；清然 scripts/run_scorecard.py、tests/test_run_scorecard.py |
 | F20 | 知远 | [工具已更新，toy 通过，Exposure S1 彩排阻塞](docs/f20.md)：公开 8/8，独立多区间计划超时 | docs/f20.md、运行机官方题包与彩排目录；不建立正式结果仓 |
 | F19 | 知远 | [首轮阻塞，澄清后连续两次交付](docs/f19.md)，跨版回归及最终 17/17 通过 | drills/counter/NOTE.md、KITCHEN.md、verify_upgrade.py、verify_delivery.py（可选端口），docs/f19.md，运行机独立练习 |
