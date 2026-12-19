@@ -32,7 +32,7 @@
 | F28 | 知远 | [专项 7/7，两次实机验证超量停机与跨轮隔离](docs/f28.md) | scripts/practice_containers.py、tests/test_practice_containers.py、docs/f28.md、运行机独立预检 |
 | F24-R7-R4 | 知远 | [返工版 65677dd 公开 20/20，原拒收样本复测通过；缺末版独立裁决，阻塞](docs/f24.md#f24-r7-r4) | docs/f24.md、运行机独立练习 |
 | F24-V | 知远 | [冻结 65677dd 只读复审拒收：公开 20/20，满容量冷导入三次超过 48 秒，S2 阻塞](docs/f24.md#f24-v) | docs/f24.md、运行机独立练习 |
-| F24-R8 | 知远 | [五组导入对照已完成，公告负载下显著超时；S2 返工中，S1 冻结](docs/f24.md#f24-r8) | docs/f24.md、运行机独立预检与练习 |
+| F24-R8 | 知远 | [末版 531aab9 公开 20/20，缺独立裁决；两份不同大历史并发导入两次超时，S2 阻塞](docs/f24.md#f24-r8) | docs/f24.md、运行机独立预检与练习 |
 | F26 | 大肥鱼 | [待转交：监控失联后的安全停机与离线测试](docs/f26-guard.md) | 知远派单 docs/f26-guard.md；大肥鱼 scripts/turn_guard.py、tests/test_turn_guard.py |
 | F27 | 清然 | [待转交：工厂运行成绩单](docs/f27-scorecard.md) | 知远派单 docs/f27-scorecard.md；清然 scripts/run_scorecard.py、tests/test_run_scorecard.py |
 | F20 | 知远 | [工具已更新，toy 通过，Exposure S1 彩排阻塞](docs/f20.md)：公开 8/8，独立多区间计划超时 | docs/f20.md、运行机官方题包与彩排目录；不建立正式结果仓 |
