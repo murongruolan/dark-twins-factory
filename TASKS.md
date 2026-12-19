@@ -29,6 +29,8 @@
 | F24-R7-R1 | 知远 | [人工恢复后完整转交，首个实现请求遇上游错误，快照完好，阻塞](docs/f24.md#f24-r7-r1) | docs/f24.md、运行机独立练习 |
 | F24-R7-R2 | 知远 | [GLM 实现请求被限流，未交审](docs/f24.md#f24-r7-r2) | docs/f24.md、运行机独立预检与练习 |
 | F24-R7-R3 | 知远 | [原三组负载通过，随机包组合迁移被拒；返工遇宿主 OOM，未提交版仍超时](docs/f24.md#f24-r7-r3) | docs/f24.md、运行机独立预检与练习 |
+| F28 | 知远 | [专项 7/7，两次实机验证超量停机与跨轮隔离](docs/f28.md) | scripts/practice_containers.py、tests/test_practice_containers.py、docs/f28.md、运行机独立预检 |
+| F24-R7-R4 | 知远 | [从 R3 返工末版恢复，已完整转交，容器保护运行中](docs/f24.md#f24-r7-r4) | docs/f24.md、运行机独立练习 |
 | F26 | 大肥鱼 | [待转交：监控失联后的安全停机与离线测试](docs/f26-guard.md) | 知远派单 docs/f26-guard.md；大肥鱼 scripts/turn_guard.py、tests/test_turn_guard.py |
 | F27 | 清然 | [待转交：工厂运行成绩单](docs/f27-scorecard.md) | 知远派单 docs/f27-scorecard.md；清然 scripts/run_scorecard.py、tests/test_run_scorecard.py |
 | F20 | 知远 | [工具已更新，toy 通过，Exposure S1 彩排阻塞](docs/f20.md)：公开 8/8，独立多区间计划超时 | docs/f20.md、运行机官方题包与彩排目录；不建立正式结果仓 |
