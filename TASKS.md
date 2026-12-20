@@ -1,5 +1,11 @@
 # Dark Twins Factory 任务板
 
+## 正式运行准备
+
+| 编号 | 负责人 | 状态 | 范围 |
+|---|---|---|---|
+| F30 | 知远 | 核对比赛规则、冻结三席、预检证据与资源，启动正式运行 | docs/f30.md、candidates/final/、scripts/formal_relay.py、tests/test_formal_relay.py、运行机与独立结果仓初始化 |
+
 ## 第三轮：通用审查能力校准
 
 | 编号 | 负责人 | 状态 | 范围 |

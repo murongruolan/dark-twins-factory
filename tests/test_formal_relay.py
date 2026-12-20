@@ -1,0 +1,116 @@
+import json
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from scripts import formal_relay as relay
+
+
+class Formal(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        root = Path(temp.name).resolve()
+        self.repo = root / "repo"
+        self.repo.mkdir()
+        self.args = SimpleNamespace(repo=self.repo, checks=root, kit=root, kit_revision="a"*40,
+                                    room="test", ids=["l", "b", "r"], human="h", tag="tag",
+                                    peers=["lead", "builder", "reviewer"])
+        relay.git(self.repo, "init", "-q", "-b", "main")
+        relay.git(self.repo, "config", "user.name", "Test")
+        relay.git(self.repo, "config", "user.email", "test@example.invalid")
+
+    def commit(self, n, text):
+        path = self.repo / f"stage-{n}"
+        path.mkdir(exist_ok=True)
+        for filename in ("Dockerfile", "RUN.md"):
+            (path / filename).write_text(text)
+        relay.git(self.repo, "add", ".")
+        relay.git(self.repo, "commit", "-qm", "test")
+        return relay.git(self.repo, "rev-parse", "HEAD").strip()
+
+    def stage(self, repair=False):
+        seq = [("h", "l", "task")]
+        handoff = "Implement\ntask"
+        parent = ""
+        for decision in (["REJECT ", "ACCEPT "] if repair else ["ACCEPT "]):
+            head = self.commit(1, decision)
+            report = "COMMIT: " + head + parent + "\nChecks: ok"
+            seq.extend([("l", "b", handoff), ("b", "l", report),
+                        ("l", "r", "Review " + head + "\nVerify\ntask\n" + report),
+                        ("r", "l", decision + head)])
+            handoff = "Implement\ntask\n" + decision + head
+            parent = "\nPARENT: " + head
+        seq.append(("l", "h", "FINAL ACCEPTED " + head))
+        msgs = [dict(id=str(i), chat_id="test", sender_id=s, sender_type="User" if s=="h" else "Agent",
+                     content=f"@[[{to}]] {body}", inserted_at=f"2026-01-01T00:{i:02d}:00Z")
+                for i, (s, to, body) in enumerate(seq)]
+        for role, offset in (("impl", -5), ("review", -3)):
+            d = self.args.checks / f"s1-{role}-a"
+            d.mkdir()
+            result = dict(revision=head, state="completed", mode="isolated", track="exposure",
+                          claimed_stage="1", highest_contiguous=1, stages={"1": "pass"},
+                          started_at=msgs[offset]["inserted_at"], finished_at=msgs[offset+1]["inserted_at"])
+            (d / "report.json").write_text(json.dumps(result))
+        return msgs, head
+
+    def test_root_and_next_stage(self):
+        stage, head = self.stage()
+        self.assertEqual(relay.verify(self.args, stage, "task", None, 1), head)
+        second = self.commit(2, "two")
+        self.assertEqual(relay.revisions(self.repo, head, 2), [second])
+
+    def test_repair_and_evidence(self):
+        stage, head = self.stage(True)
+        self.assertEqual(relay.verify(self.args, stage, "task", None, 1), head)
+        for msg in stage:
+            msg["content"] += "!"
+            with self.assertRaises(ValueError):
+                relay.verify(self.args, stage, "task", None, 1)
+            msg["content"] = msg["content"][:-1]
+        (self.args.checks / "s1-review-a" / "report.json").unlink()
+        with self.assertRaises(ValueError):
+            relay.verify(self.args, stage, "task", None, 1)
+
+    def test_reverted_edit_still_rejected(self):
+        first = self.commit(1, "one")
+        self.commit(1, "tamper")
+        self.commit(1, "one")
+        self.commit(2, "two")
+        with self.assertRaises(ValueError):
+            relay.revisions(self.repo, first, 2)
+
+    def test_only_open_current_and_earlier(self):
+        with patch.object(relay, "git", return_value="spec") as git:
+            relay.assignment(self.args, 2, "base")
+            self.assertEqual([c.args[-1].split("/")[-1] for c in git.call_args_list],
+                             ["stage-1.md", "stage-2.md"])
+
+    def test_pages(self):
+        stage, _ = self.stage()
+        pages = [json.dumps(dict(messages=stage[3:], has_more=True, next_cursor="x")),
+                 json.dumps(dict(messages=stage[:3], has_more=False))]
+        with patch.object(relay.turn_guard, "jam", side_effect=pages):
+            self.assertEqual([m["id"] for m in relay.history("test")], list("012345"))
+        with patch.object(relay.turn_guard, "jam", side_effect=[pages[0], pages[0]]):
+            with self.assertRaises(ValueError):
+                relay.history("test")
+
+    def test_uncertain_send_not_retried(self):
+        with patch.object(relay, "ready"), patch.object(relay, "assignment", return_value="test"), \
+                patch.object(relay.turn_guard, "jam", side_effect=subprocess.TimeoutExpired("jam", 1)) as send:
+            relay.dispatch(self.args, [], None, 1)
+            with self.assertRaises(FileExistsError):
+                relay.dispatch(self.args, [], None, 1)
+            send.assert_called_once()
+
+    def test_blocked_no_further_dispatch(self):
+        msgs = [dict(sender_type="User", sender_id="h", content="@[[l]] task", inserted_at="now"),
+                dict(sender_type="Agent", sender_id="l", content="@[[h]] FINAL BLOCKED")]
+        with patch.object(relay, "dispatch", return_value="task") as dispatch, \
+                patch.object(relay, "history", return_value=msgs), patch.object(relay.time, "sleep"):
+            relay.run(self.args)
+            dispatch.assert_called_once()
