@@ -15,6 +15,11 @@ PARENT = re.compile(rf"PARENT:[ \t]+({FULL})")
 TITLE_REF = re.compile(r"\b[0-9a-f]{7,}[a-z0-9]*\b", re.I | re.ASCII)
 FIELD = re.compile(r"(?:COMMIT|PARENT)\s*[:：]", re.I)
 BODY_REF = re.compile(r"(?<![a-z0-9])[0-9a-f]{7,}(?![a-z0-9])", re.I | re.ASCII)
+PRACTICE_LABEL = re.compile(
+    r"(?<!\S)--label ai\.darktwins\.practice="
+    r"([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})(?=\s|$)")
+DOCKER_FILTER = re.compile(
+    r"(?<!\w)docker ps --filter label=ai\.darktwins\.practice=([0-9a-f-]+)(?=\s|$)")
 # A command result can corroborate COMMIT, but never establish it.
 HEAD_CHECK = re.compile(
     rf"(?:-\s+)?HEAD:\s+(`?)git rev-parse HEAD\1\s+printed\s+(`?)({FULL})\2"
@@ -36,7 +41,7 @@ def single(body):
         raise Review("ambiguous_handoff")
 
 
-def primary(body):
+def primary(body, practice_label=None):
     """Never extract an identity from examples, quotations or prose."""
     match = HEADER.fullmatch(body[0])
     if not match:
@@ -54,12 +59,18 @@ def primary(body):
         raise Review("ambiguous_report")
     repeated = False
     for line in tail:
+        # A declared UUID in a Docker filter is not a pair of abbreviated SHAs.
+        # Only mask it for this check; relay() still compares the original lines.
+        refs = line
+        if practice_label:
+            refs = DOCKER_FILTER.sub(
+                lambda m: "docker ps" if m[1] == practice_label else m[0], line)
         check = HEAD_CHECK.fullmatch(line)
         if check:
             if repeated or check[3].lower() != current.lower() or line not in audit.unquoted(tail):
                 raise Review("ambiguous_revision")
             repeated = True
-        elif (FIELD.match(opening([line])) or BODY_REF.search(line)
+        elif (FIELD.match(opening([line])) or BODY_REF.search(refs)
               or re.match(r"HEAD\s*[:：]", opening([line]), re.I)):
             raise Review("ambiguous_revision")
     if audit.SHORT.search("\n".join(tail)):
@@ -74,6 +85,8 @@ def source(history, spec, lead, builder, reviewer):
     defective. We need no verdict from the earlier cycle to inspect this one.
     """
     report = identity = None
+    labels = set(PRACTICE_LABEL.findall("\n".join(spec)))
+    practice_label = next(iter(labels)) if len(labels) == 1 else None
     notices = []
     for index in range(len(history) - 1, -1, -1):
         message = history[index]
@@ -110,7 +123,7 @@ def source(history, spec, lead, builder, reviewer):
                 if not report:
                     notices.append([audit.SUMMARY_LABEL.sub("", opening(body)), *body[1:]])
                 continue
-            parsed = primary(body)
+            parsed = primary(body, practice_label)
             if parsed:
                 if report and report != body:
                     raise Review("ambiguous_report")

@@ -139,6 +139,11 @@ verify continuous stages 1-4 on the submitted practice revision.
 def advance(page, args, deadline):
     ready(args)
     head = check_frozen.check(args.repo, args.base, 3)
+    if args.frozen_head is not None:
+        require(head == args.frozen_head, "read-only revision changed")
+        stage = window(page, args.dispatch, args.human)
+        elapsed = (audit.timestamp(stage[-1]) - audit.timestamp(stage[0])).total_seconds()
+        require(elapsed <= 45 * 60, "late read-only decision")
     accepted(page, args, head)
     require(time.monotonic() < deadline, "stage deadline")
     require(window(read_room(args.room), args.dispatch, args.human) ==
@@ -164,8 +169,10 @@ def advance(page, args, deadline):
 def run(args):
     first = window(read_room(args.room), args.dispatch, args.human)
     start = audit.timestamp(first[0]).timestamp()
-    remaining = 210 * 60 - (time.time() - start)
-    require(0 < remaining <= 210 * 60 + 5, "outside relay window")
+    # The extra five minutes cover settlement and evidence checks, not review.
+    budget = (50 if args.frozen_head is not None else 210) * 60
+    remaining = budget - (time.time() - start)
+    require(0 < remaining <= budget + 5, "outside relay window")
     deadline = time.monotonic() + remaining
     print("Watching S3; remaining seconds", int(remaining), flush=True)
     task = None
@@ -207,6 +214,7 @@ def run(args):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--frozen-head", help="Pin an existing S3 revision for a 45-minute read-only review")
     for key in ("kit", "repo", "checks"):
         parser.add_argument("--" + key, type=Path, required=True)
     for key in ("base", "kit-revision", "guard", "containers", "room", "human", "dispatch", "tag"):
@@ -220,6 +228,8 @@ if __name__ == "__main__":
         require(len(set(args.peers)) == 3 and len(set([*args.ids, args.human])) == 4,
                 "non-distinct participants")
         require(re.fullmatch("[a-f0-9]{40}", args.kit_revision), "bad kit revision")
+        if args.frozen_head is not None:
+            require(re.fullmatch("[a-f0-9]{40}", args.frozen_head), "bad frozen revision")
         for path in (args.repo, args.kit, args.checks):
             require(path.resolve(strict=True) == path and path.is_dir(), "bad directory")
         require(not args.checks.is_relative_to(args.repo), "checks inside repo")

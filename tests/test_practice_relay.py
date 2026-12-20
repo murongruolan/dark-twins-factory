@@ -15,7 +15,7 @@ class RelayTest(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         root = Path(folder.name).resolve()
         self.head = "a" * 40
-        self.args = Namespace(repo=root, checks=root, base="b" * 40, room="practice",
+        self.args = Namespace(repo=root, checks=root, base="b" * 40, room="practice", frozen_head=None,
                               ids=("L", "B", "R"), dispatch="0", human="U")
         report = f"COMMIT: {self.head}\nPARENT: {self.args.base}\nChecks: passed."
         messages = [
@@ -117,6 +117,26 @@ class RelayTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             relay.advance(self.page, self.args, 0)
         self.freeze.assert_not_called()
+        self.spec.assert_not_called()
+        self.send.assert_not_called()
+
+    def test_frozen_read_only_review(self):
+        self.args.frozen_head = self.head
+        self.assertEqual(self.advance(), "next task")
+        self.send.assert_called_once()
+
+    def test_different_revision_cannot_pass_read_only_review(self):
+        self.args.frozen_head = "c" * 40
+        with self.assertRaisesRegex(ValueError, "read-only revision"):
+            self.advance()
+        self.spec.assert_not_called()
+        self.send.assert_not_called()
+
+    def test_read_only_decision_after_45_minutes(self):
+        self.args.frozen_head = self.head
+        self.page["messages"][-1]["inserted_at"] = "2026-12-20T00:45:01Z"
+        with self.assertRaisesRegex(ValueError, "late read-only"):
+            self.advance()
         self.spec.assert_not_called()
         self.send.assert_not_called()
 

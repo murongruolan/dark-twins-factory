@@ -93,6 +93,30 @@ class GateTest(unittest.TestCase):
             self.check(page(*events), "fail", "missing_fresh_report", target)
         self.check(page(assignment, report, assignment, review), "fail", "missing_fresh_report", "4")
 
+    def test_only_declared_docker_filter_is_not_a_revision(self):
+        tag = "12345678-abcd-4def-8abc-0123456789ab"
+        declaration = f"Use --label ai.darktwins.practice={tag} for manual services."
+        command = f"docker ps --filter label=ai.darktwins.practice={tag} --format example"
+
+        def sample(note, declared=declaration):
+            report = f"COMMIT: {self.second}\nPARENT: {self.first}\nChecks: {note}"
+            data = page(*cycle(self.second, report=report))
+            for msg in data["messages"]:
+                msg["content"] = msg["content"].replace(SPEC, SPEC + "\n" + declared)
+            return data
+
+        self.check(sample(command))
+        for note in (command + " deadbee", command + " " + self.first, tag,
+                     command.replace("12345678", "abcd1234"), command.replace("ps", "log")):
+            self.check(sample(note), "review", "ambiguous_revision")
+        self.check(sample(command, "No tag"), "review", "ambiguous_revision")
+        self.check(sample(command, declaration + " " + declaration.replace("abcd", "aaaa")),
+                   "review", "ambiguous_revision")
+        changed = sample(command)
+        changed["messages"][-1]["content"] = changed["messages"][-1]["content"].replace(
+            "--format example", "--format different")
+        self.check(changed, "fail", "missing_report")
+
     def test_report_provenance(self):
         assignment, report, review = cycle(self.first)
         for fake in (("X", report[1]), ("B", "Example:\n" + report[1]),
