@@ -35,7 +35,7 @@
 | F24-R8 | 知远 | [末版 531aab9 公开 20/20，缺独立裁决；两份不同大历史并发导入两次超时，S2 阻塞](docs/f24.md#f24-r8) | docs/f24.md、运行机独立预检与练习 |
 | F24-R9 | 知远 | [e9d903a 公开 20/20，重复四路通过；四份不同大历史两轮各超时两路，阻塞](docs/f24.md#f24-r9) | docs/f24.md、运行机独立预检与练习 |
 | F29 | 知远 | [S3 末版 4369ad3 公开 26/26；第七轮审查覆盖不足，阻塞，S4 未派发](docs/f29.md) | docs/f29.md、scripts/practice_relay.py、tests/test_practice_relay.py、运行机独立练习 |
-| F29-V | 知远 | [冻结 4369ad3，双席公开复测 26/26，专项只读复审中，通过后有条件接力 S4](docs/f29.md#f29-v) | docs/f29.md、scripts/practice_relay.py、tests/test_practice_relay.py、运行机独立练习 |
+| F29-V | 知远 | [4369ad3 双席公开复测 26/26，三项只读复审通过，S4 已自动接力并完整转交](docs/f29.md#f29-v) | docs/f29.md、scripts/practice_relay.py、tests/test_practice_relay.py、运行机独立练习 |
 | F29-G | 知远 | [区分派工指定的 Docker 标签与短版本，原记录回放通过，Ubuntu 159/159](docs/f29.md#f29-g) | scripts/review_gate.py、tests/test_review_gate.py、docs/f29.md |
 | F26 | 大肥鱼 | [89feb30 已部署，专项 18/18，F29 收尾三席实停并读回确认；未实测断网](docs/f26-guard.md) | 知远派单 docs/f26-guard.md；大肥鱼 scripts/turn_guard.py、tests/test_turn_guard.py |
 | F27 | 清然 | [442459c 验收通过，R8 真实摘要回放通过，合并后 Ubuntu 全套 147/147](docs/f27-scorecard.md) | 知远派单 docs/f27-scorecard.md；清然 scripts/run_scorecard.py、tests/test_run_scorecard.py |
