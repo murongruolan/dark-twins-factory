@@ -17,6 +17,7 @@
 | F40 | 知远 | [独立第五轮](docs/f40.md) 179 项回归通过；协调席调用不存在的 python 别名，首次交接未发出，停止 | TASKS.md、docs/f40.md、candidates/f40/coordinator.md、tests/test_coordinator_relay.py、artifacts/f40/、运行机新空间及新房间 |
 | F41 | 知远 | [第六轮](docs/f41.md) 04:57 完成四阶段独立验收，应用 HEAD 0af4cc3；未替换首轮 | TASKS.md、docs/f41.md、candidates/f41/coordinator.md、tests/test_coordinator_relay.py、artifacts/f41/、运行机新空间及新房间 |
 | F42 | 知远 | [第六轮交付候选 83b320c](docs/f42.md)，完整导出、官方检查、干净克隆 4/4、独立季度 13/13；本地备份已核对 | TASKS.md、docs/f42.md、artifacts/f42/、运行机独立交付空间，不改两轮应用与首轮提交 |
+| F43 | 知远 | [第二版已就绪](docs/f43.md)：独立公开仓 83b320c，视频 2:45、PDF 7 页及文案已交接。仅待队长决定换交，后续定时唤醒不再开新轮、不改仓、不代交 | TASKS.md、docs/f43.md、artifacts/f43/、运行机独立展示目录、dark-twins-factory-result-v2，保持第一版、平台提交和两轮应用不变 |
 
 ## 第三轮：通用审查能力校准
 
