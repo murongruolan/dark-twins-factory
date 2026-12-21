@@ -13,7 +13,8 @@
 | F36 | 知远 | [独立第二轮](docs/f36.md) S1 返工中遇上游额度错误，阶段超时停机，未晋级；保留原版 | TASKS.md、docs/f36.md、scripts/formal_relay.py、tests/test_formal_relay.py、artifacts/f36/、运行机全新空间及新房间；不改原结果仓与旧轮次 |
 | F37 | 知远 | 已按交审快照校验多次提交，逐提交查范围、逐快照查直接父提交及裁决，最终 HEAD 需双席证据；独立回归 173/173，未启动新轮 | TASKS.md、scripts/formal_relay.py、tests/test_formal_relay.py、artifacts/f37/、运行机独立测试副本 |
 | F38 | 知远 | [独立第三轮](docs/f38.md) S1 已验收；S2 末版双席公开检查通过，最终复审超时，未晋级 | TASKS.md、docs/f38.md、artifacts/f38/、运行机独立空间和新房间，不改旧轮次成果 |
-| F39 | 知远 | [延期后独立第四轮](docs/f39.md) 23:47 派工，23:48 已核对原文转交；175 项回归通过，首轮仓库、材料与平台提交不变 | TASKS.md、docs/f39.md、scripts/formal_relay.py、tests/test_formal_relay.py、artifacts/f39/、运行机独立空间及新房间 |
+| F39 | 知远 | [独立第四轮](docs/f39.md) S1 返工转交遭 BAND HTTP 500，未投递，停止并保留证据 | TASKS.md、docs/f39.md、scripts/formal_relay.py、tests/test_formal_relay.py、artifacts/f39/、运行机独立空间及新房间 |
+| F40 | 知远 | [独立第五轮](docs/f40.md) 179 项回归通过；协调席调用不存在的 python 别名，首次交接未发出，停止 | TASKS.md、docs/f40.md、candidates/f40/coordinator.md、tests/test_coordinator_relay.py、artifacts/f40/、运行机新空间及新房间 |
 
 ## 第三轮：通用审查能力校准
 

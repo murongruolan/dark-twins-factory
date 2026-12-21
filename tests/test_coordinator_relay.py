@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import sqlite3
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -20,6 +21,7 @@ def load_relay(version="v18", name="relay"):
 
 relay = load_relay()
 prepare = load_relay("v19", "prepare")
+handoff = load_relay("f40", "handoff")
 TASK = "Preserve &amp; and $(text).\nRepeat\nRepeat"
 A, B, C = (x * 40 for x in "abc")
 
@@ -79,6 +81,86 @@ class BriefRelayTest(unittest.TestCase):
             self.deliver("6", "R", "REJECT " + B, B)
         self.deliver("7", "U", "New")
         self.assertTrue(self.deliver("8", "B", "COMMIT: " + A)[1].endswith("\nNew\nCOMMIT: " + A))
+
+
+@unittest.skipUnless(os.name == "posix", "POSIX seat workspace")
+class HandoffTest(unittest.TestCase):
+    error = 'error: band api: HTTP 500: {"errors":{"detail":"Internal Server Error"}}'
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.enterContext(patch("tempfile.gettempdir", return_value=folder.name))
+        self.sleep = self.enterContext(patch("time.sleep"))
+        self.send = self.enterContext(patch("subprocess.run"))
+        self.read = self.enterContext(patch("subprocess.check_output"))
+        self.ok = subprocess.CompletedProcess([], 0, "sent", "")
+        self.failed = subprocess.CompletedProcess([], 1, "", self.error + "\n")
+
+    def brief(self, sender, body, room="one"):
+        msg = dict(chat_id=room, message_id=sender, sender_id=sender, sender_handle="org/user",
+                   sender_type="User" if sender == "U" else "Agent", enqueued_at=1,
+                   content="@org/lead " + body, general_room_message=False)
+        return dict(target=dict(agent_id="L", handle="org/lead"),
+                    messages=dict(items=[msg], availability="ready", freshness="current"))
+
+    def deliver(self, brief, head=""):
+        msg = brief["messages"]["items"][0]
+        return handoff(["band"], brief, msg["chat_id"], msg["message_id"], "U", "B", "R",
+                       head, {"B": "@org/builder", "R": "org/reviewer"})
+
+    def test_exact_500_repair_retries_identical_payload_once(self):
+        self.send.side_effect = [self.ok, self.ok, self.failed, self.ok]
+        self.deliver(self.brief("U", TASK))
+        self.deliver(self.brief("B", "COMMIT: " + A), A)
+        reject = "REJECT " + A + "\nNeeds repair"
+        brief = self.brief("R", reject)
+        self.read.side_effect = [json.dumps(brief), "", "main\n", A + "\n"]
+        self.assertEqual(self.deliver(brief, A), 0)
+        self.sleep.assert_called_once_with(30)
+        self.assertEqual(self.send.call_args_list[-2], self.send.call_args)
+        self.assertEqual(self.send.call_args.args[0],
+                         ["band", "send", "one", "@org/builder Implement\n" + TASK + "\n" + reject])
+        with self.assertRaises(FileExistsError):
+            self.deliver(brief, A)
+        self.assertEqual(self.send.call_count, 4)
+
+    def test_no_third_attempt_on_repeated_500(self):
+        brief = self.brief("U", TASK)
+        self.send.return_value = self.failed
+        self.read.side_effect = [json.dumps(brief), "", "main", ""]
+        self.assertEqual(self.deliver(brief), 1)
+        self.assertEqual(self.send.call_count, 2)
+
+    def test_timeout_or_ambiguous_failure_never_retried(self):
+        self.send.side_effect = [subprocess.TimeoutExpired("band", 60),
+                                 subprocess.CompletedProcess([], 1, "receipt", self.error),
+                                 subprocess.CompletedProcess([], 1, "", self.error + " extra")]
+        with self.assertRaises(subprocess.TimeoutExpired):
+            self.deliver(self.brief("U", TASK))
+        for room in ("two", "three"):
+            self.assertEqual(self.deliver(self.brief("U", TASK, room)), 1)
+        self.assertEqual(self.send.call_count, 3)
+        self.sleep.assert_not_called()
+
+    def test_retry_requires_same_inbound_identity_and_clean_checkout(self):
+        self.send.return_value = self.failed
+        for i, change in enumerate(("stale", "user", "more", "edit", "dirty", "branch", "head")):
+            brief = self.brief("U", TASK, str(i))
+            fresh = self.brief("U", TASK, str(i))
+            if change == "stale":
+                fresh["messages"]["freshness"] = "stale"
+            if change == "user":
+                fresh["target"]["agent_id"] = "other"
+            if change == "more":
+                fresh["messages"]["items"] *= 2
+            if change == "edit":
+                fresh["messages"]["items"][0]["content"] += "!"
+            self.read.side_effect = [json.dumps(fresh), " M a" if change == "dirty" else "",
+                                     "other" if change == "branch" else "main",
+                                     A if change == "head" else ""]
+            self.assertEqual(self.deliver(brief), 1)
+            self.assertEqual(self.send.call_count, i + 1)
 
 
 class RelayTest(unittest.TestCase):
