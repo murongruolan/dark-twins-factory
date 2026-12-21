@@ -21,7 +21,7 @@ def load_relay(version="v18", name="relay"):
 
 relay = load_relay()
 prepare = load_relay("v19", "prepare")
-handoff = load_relay("f40", "handoff")
+handoff = load_relay("f41", "handoff")
 TASK = "Preserve &amp; and $(text).\nRepeat\nRepeat"
 A, B, C = (x * 40 for x in "abc")
 
@@ -96,6 +96,13 @@ class HandoffTest(unittest.TestCase):
         self.read = self.enterContext(patch("subprocess.check_output"))
         self.ok = subprocess.CompletedProcess([], 0, "sent", "")
         self.failed = subprocess.CompletedProcess([], 1, "", self.error + "\n")
+
+    def test_interpreter_explicit_and_transport_unchanged(self):
+        root = Path(__file__).resolve().parents[1] / "candidates"
+        old, current = [(root / v / "coordinator.md").read_text(encoding="utf-8")
+                        for v in ("f40", "f41")]
+        self.assertIn("/usr/bin/python3 -B", current.split("```python")[0])
+        self.assertEqual(old.split("```")[1], current.split("```")[1])
 
     def brief(self, sender, body, room="one"):
         msg = dict(chat_id=room, message_id=sender, sender_id=sender, sender_handle="org/user",

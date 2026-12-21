@@ -15,6 +15,7 @@
 | F38 | 知远 | [独立第三轮](docs/f38.md) S1 已验收；S2 末版双席公开检查通过，最终复审超时，未晋级 | TASKS.md、docs/f38.md、artifacts/f38/、运行机独立空间和新房间，不改旧轮次成果 |
 | F39 | 知远 | [独立第四轮](docs/f39.md) S1 返工转交遭 BAND HTTP 500，未投递，停止并保留证据 | TASKS.md、docs/f39.md、scripts/formal_relay.py、tests/test_formal_relay.py、artifacts/f39/、运行机独立空间及新房间 |
 | F40 | 知远 | [独立第五轮](docs/f40.md) 179 项回归通过；协调席调用不存在的 python 别名，首次交接未发出，停止 | TASKS.md、docs/f40.md、candidates/f40/coordinator.md、tests/test_coordinator_relay.py、artifacts/f40/、运行机新空间及新房间 |
+| F41 | 知远 | [第六轮独立运行](docs/f41.md)，明确解释器并完成实机预检，180 项测试通过；01:10 派工，01:11 已核对原文转交 | TASKS.md、docs/f41.md、candidates/f41/coordinator.md、tests/test_coordinator_relay.py、artifacts/f41/、运行机新空间及新房间 |
 
 ## 第三轮：通用审查能力校准
 
