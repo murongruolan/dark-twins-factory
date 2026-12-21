@@ -99,6 +99,28 @@ class Formal(unittest.TestCase):
             with self.assertRaises(ValueError):
                 relay.history("test")
 
+    def test_second_run_scope_and_budget(self):
+        with patch.object(relay.time, "time", return_value=1000), \
+                patch.object(relay, "git", return_value="spec"):
+            self.assertNotIn("world_", relay.assignment(self.args, 1, None))
+            self.args.second_until = 1000 + 300 * 60
+            self.assertEqual(relay.budget(self.args, 1), 65)
+            self.args.second_until = 1000 + 42 * 60
+            task = relay.assignment(self.args, 2, "base")
+            self.assertIn("37 minutes", task)
+            self.assertIn("world_2.py", task)
+            self.assertNotIn("world_3", task)
+            self.args.second_until = 1000 + 29 * 60
+            with self.assertRaises(ValueError):
+                relay.run(self.args)
+
+    def test_read_timeout_restarts_snapshot_only(self):
+        page = json.dumps(dict(messages=[], has_more=False))
+        with patch.object(relay.time, "sleep"), patch.object(
+                relay.turn_guard, "jam", side_effect=[subprocess.TimeoutExpired("jam", 1), page]) as cli:
+            self.assertEqual(relay.history("test"), [])
+            self.assertEqual([c.args[:2] for c in cli.call_args_list], [("room", "messages")]*2)
+
     def test_uncertain_send_not_retried(self):
         with patch.object(relay, "ready"), patch.object(relay, "assignment", return_value="test"), \
                 patch.object(relay.turn_guard, "jam", side_effect=subprocess.TimeoutExpired("jam", 1)) as send:
