@@ -16,15 +16,20 @@ from .practice_timing import turns
 
 MINUTES = (210, 265, 265, 270)
 SECOND_CAPS = (65, 70, 80, 85)
+EXTENDED_CAPS = (180, 225, 240, 255)
 
 
 def budget(args, n):
-    cutoff = getattr(args, "second_until", None)
+    cutoff = getattr(args, "extended_until", None)
+    caps = EXTENDED_CAPS
+    if cutoff is None:
+        cutoff = getattr(args, "second_until", None)
+        caps = SECOND_CAPS
     if cutoff is None:
         return MINUTES[n-1]
     remaining = int((cutoff - time.time()) // 60) - 5
     require(remaining >= 25, "insufficient time for another stage")
-    return min(remaining, SECOND_CAPS[n-1])
+    return min(remaining, caps[n-1])
 
 
 def git(repo, *args):
@@ -194,7 +199,8 @@ Replace ROLE with impl or review respectively and UNIQUE with a fresh suffix.
 Keep reports. Check claimed stage and highest contiguous both equal {n}.
 Report commands, observations, independent probes, risks and gaps honestly.
 """
-    if getattr(args, "second_until", None) is not None:
+    extended = getattr(args, "extended_until", None) is not None
+    if extended or getattr(args, "second_until", None) is not None:
         task += f"""Evaluation tools: the participant guide explicitly permits the public
 simulator challenges/exposure/test/world_{n}.py and its earlier dependencies
 from the pinned kit for this stage. This is the sole exception to the ban
@@ -209,6 +215,17 @@ Cover sustained and concurrent workloads independently. Measure before
 claiming success. Treat a confirmed contract failure as a rejection, not a
 passing run. Do not tune to individual examples. Keep probes outside the
 repository. Preserve time for repairs and the final handoff.
+"""
+    if extended:
+        task += """The budget is a ceiling for the entire stage, including all reviews
+and repairs, not a target. Hand off promptly once evidence is ready.
+Implementer and Reviewer: independently check cases at specified limits;
+vary data diversity and contention, measure individual request latency
+as well as correctness under load. Keep short reproducible probes for
+regressions. Distinguish a test setup error from a product failure.
+When a UI is required, validate real workflows including error recovery
+and readability at narrow and wide widths. Report concise measurements,
+not raw logs. Use only this run's scratch space, never prior artifacts.
 """
     return (task + "\n\n".join(git(args.kit, "show",
                                     f"{args.kit_revision}:challenges/exposure/spec/stage-{i}.md")
@@ -301,8 +318,11 @@ def run(args):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--second-until", type=int,
-                        help="Independent new run only: absolute Unix cutoff and public simulator checks")
+    limit = parser.add_mutually_exclusive_group()
+    limit.add_argument("--second-until", type=int,
+                       help="Short independent run: absolute Unix cutoff and public simulator checks")
+    limit.add_argument("--extended-until", type=int,
+                       help="Extended independent run: absolute Unix cutoff and public simulator checks")
     for key in ("kit", "repo", "checks"):
         parser.add_argument("--" + key, type=Path, required=True)
     for key in ("kit-revision", "guard", "containers", "room", "human", "tag"):

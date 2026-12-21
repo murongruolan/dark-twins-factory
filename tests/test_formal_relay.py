@@ -161,6 +161,31 @@ class Formal(unittest.TestCase):
             with self.assertRaises(ValueError):
                 relay.run(self.args)
 
+    def test_extended_budget_and_scope(self):
+        with patch.object(relay.time, "time", return_value=1000), \
+                patch.object(relay, "git", return_value="spec") as git:
+            self.args.extended_until = 1000 + 960 * 60
+            caps = [relay.budget(self.args, i) for i in range(1, 5)]
+            self.assertEqual(caps, [180, 225, 240, 255])
+            self.assertLess(sum(caps) + 4 * 5, 960)
+            task = relay.assignment(self.args, 1, None)
+            self.assertIn("180 minutes", task)
+            self.assertIn("world_1.py", task)
+            self.assertIn("individual request latency", task)
+            self.assertNotIn("world_2", task)
+            self.assertEqual(git.call_count, 1)
+            self.assertTrue(git.call_args.args[-1].endswith("/stage-1.md"))
+
+    def test_extended_cutoff_includes_handoff_and_refuses_late_dispatch(self):
+        with patch.object(relay.time, "time", return_value=1000), \
+                patch.object(relay, "dispatch") as dispatch:
+            self.args.extended_until = 1000 + 30 * 60
+            self.assertEqual(relay.budget(self.args, 4), 25)
+            self.args.extended_until -= 1
+            with self.assertRaisesRegex(ValueError, "insufficient time"):
+                relay.run(self.args)
+            dispatch.assert_not_called()
+
     def test_read_timeout_restarts_snapshot_only(self):
         page = json.dumps(dict(messages=[], has_more=False))
         with patch.object(relay.time, "sleep"), patch.object(
