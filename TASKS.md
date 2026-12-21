@@ -4,7 +4,8 @@
 
 | 编号 | 负责人 | 状态 | 范围 |
 |---|---|---|---|
-| F30 | 知远 | 核对比赛规则、冻结三席、预检证据与资源，启动正式运行 | docs/f30.md、candidates/final/、scripts/formal_relay.py、tests/test_formal_relay.py、运行机与独立结果仓初始化 |
+| F30 | 知远 | 已冻结运行；S1–S3 验收，S4 已提交但未完成交审，公开检查连续 4/4 | docs/f30.md、candidates/final/、scripts/formal_relay.py、tests/test_formal_relay.py、运行机与独立结果仓初始化 |
+| F31 | 知远 | 已核对导出与账单，独立交付副本通过 check 及干净克隆 4/4，待确认公开范围 | docs/f31.md、运行机私有交付副本及非应用材料（README、FACTORY、mandates、room、usage） |
 
 ## 第三轮：通用审查能力校准
 
