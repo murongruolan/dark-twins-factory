@@ -32,27 +32,30 @@ class Formal(unittest.TestCase):
         relay.git(self.repo, "commit", "-qm", "test")
         return relay.git(self.repo, "rev-parse", "HEAD").strip()
 
-    def stage(self, repair=False):
+    def stage(self, repair=False, *, n=1, base=None, checkpoints=False):
         seq = [("h", "l", "task")]
         handoff = "Implement\ntask"
-        parent = ""
+        parent = base
         for decision in (["REJECT ", "ACCEPT "] if repair else ["ACCEPT "]):
-            head = self.commit(1, decision)
-            report = "COMMIT: " + head + parent + "\nChecks: ok"
+            if checkpoints:
+                parent = self.commit(n, "checkpoint " + decision)
+            head = self.commit(n, decision)
+            report = "COMMIT: " + head + ("\nPARENT: " + parent if parent else "") + "\nChecks: ok"
             seq.extend([("l", "b", handoff), ("b", "l", report),
                         ("l", "r", "Review " + head + "\nVerify\ntask\n" + report),
                         ("r", "l", decision + head)])
             handoff = "Implement\ntask\n" + decision + head
-            parent = "\nPARENT: " + head
+            parent = head
         seq.append(("l", "h", "FINAL ACCEPTED " + head))
         msgs = [dict(id=str(i), chat_id="test", sender_id=s, sender_type="User" if s=="h" else "Agent",
                      content=f"@[[{to}]] {body}", inserted_at=f"2026-01-01T00:{i:02d}:00Z")
                 for i, (s, to, body) in enumerate(seq)]
         for role, offset in (("impl", -5), ("review", -3)):
-            d = self.args.checks / f"s1-{role}-a"
+            d = self.args.checks / f"s{n}-{role}-a"
             d.mkdir()
             result = dict(revision=head, state="completed", mode="isolated", track="exposure",
-                          claimed_stage="1", highest_contiguous=1, stages={"1": "pass"},
+                          claimed_stage=str(n), highest_contiguous=n,
+                          stages={str(i): "pass" for i in range(1, n+1)},
                           started_at=msgs[offset]["inserted_at"], finished_at=msgs[offset+1]["inserted_at"])
             (d / "report.json").write_text(json.dumps(result))
         return msgs, head
@@ -73,6 +76,50 @@ class Formal(unittest.TestCase):
             msg["content"] = msg["content"][:-1]
         (self.args.checks / "s1-review-a" / "report.json").unlink()
         with self.assertRaises(ValueError):
+            relay.verify(self.args, stage, "task", None, 1)
+
+    def test_checkpoints_before_review_and_repair(self):
+        stage, head = self.stage(True, checkpoints=True)
+        self.assertEqual(len(relay.revisions(self.repo, None, 1)), 4)
+        self.assertEqual(relay.verify(self.args, stage, "task", None, 1), head)
+        second, target = self.stage(n=2, base=head, checkpoints=True)
+        self.assertEqual(relay.verify(self.args, second, "task", head, 2), target)
+        parent = relay.git(self.repo, "rev-parse", "HEAD^").strip()
+        for msg in second[2:4]:
+            msg["content"] = msg["content"].replace(parent, head)
+        with self.assertRaisesRegex(ValueError, "wrong parent"):
+            relay.verify(self.args, second, "task", head, 2)
+
+    def test_review_must_reach_tip(self):
+        stage, _ = self.stage(checkpoints=True)
+        self.commit(1, "unreported")
+        with self.assertRaises(ValueError):
+            relay.verify(self.args, stage, "task", None, 1)
+
+    def test_snapshot_must_advance_on_real_chain(self):
+        stage, head = self.stage(True, checkpoints=True)
+        first, rejected, _, _ = relay.revisions(self.repo, None, 1)
+        original = stage[6]["content"]
+        for candidate in (first, rejected, "a"*40, head[:7]):
+            stage[6]["content"] = original.replace(head, candidate)
+            with self.assertRaisesRegex(ValueError, "non-advancing"):
+                relay.verify(self.args, stage, "task", None, 1)
+
+    def test_root_cannot_claim_parent_or_duplicate_header(self):
+        stage, head = self.stage()
+        for header in ("PARENT: ", "COMMIT: "):
+            forged = [dict(msg) for msg in stage]
+            for msg in forged[2:4]:
+                msg["content"] += "\n" + header + head
+            with self.assertRaisesRegex(ValueError, "unexpected revision header"):
+                relay.verify(self.args, forged, "task", None, 1)
+
+    def test_checkpoint_cannot_replace_review_evidence(self):
+        stage, head = self.stage(checkpoints=True)
+        first, _ = relay.revisions(self.repo, None, 1)
+        path = self.args.checks / "s1-review-a" / "report.json"
+        path.write_text(path.read_text().replace(head, first))
+        with self.assertRaisesRegex(ValueError, "missing independent evidence"):
             relay.verify(self.args, stage, "task", None, 1)
 
     def test_reverted_edit_still_rejected(self):

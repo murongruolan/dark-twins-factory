@@ -108,7 +108,8 @@ def evidence(checks, n, role, head, start, end):
 def verify(args, stage, task, base, n):
     lead, builder, reviewer = args.ids
     chain = revisions(args.repo, base, n)
-    require(len(stage) == 2 + len(chain) * 4, "unmatched turns")
+    rounds, extra = divmod(len(stage) - 2, 4)
+    require(not extra and 1 <= rounds <= len(chain), "unmatched turns")
     require(all(audit.timestamp(a) < audit.timestamp(b) for a, b in zip(stage, stage[1:])),
             "ambiguous order")
 
@@ -121,15 +122,23 @@ def verify(args, stage, task, base, n):
 
     require(body(stage[0], args.human, lead) == task, "unexpected dispatch")
     delegation = "Implement\n" + task
-    parent = base
-    for index, rev in enumerate(chain):
-        i = 1 + index * 4
+    # Each reported snapshot closes a nonempty range of the scope-checked chain.
+    positions = {sha: pos for pos, sha in enumerate(chain)}
+    previous = -1
+    for i in range(1, len(stage) - 1, 4):
         assign, report, review, verdict = stage[i:i+4]
         require(body(assign, lead, builder) == delegation, "implementation handoff")
         result = body(report, builder, lead)
         lines = result.splitlines()
-        require(lines[0] == "COMMIT: " + rev and (not parent or lines[1] == "PARENT: " + parent),
-                "wrong report")
+        require(lines and lines[0].startswith("COMMIT: "), "missing commit")
+        rev = lines[0].removeprefix("COMMIT: ")
+        pos = positions.get(rev, -1)
+        require(pos > previous, "unknown or non-advancing snapshot")
+        parent = chain[pos - 1] if pos else base
+        if parent:
+            require(lines[1:2] == ["PARENT: " + parent], "wrong parent")
+        require(not any(line.lstrip().startswith(("COMMIT:", "PARENT:"))
+                        for line in lines[2 if parent else 1:]), "unexpected revision header")
         request = body(review, lead, reviewer)
         require(request.startswith("Review " + rev + "\n") and
                 request.endswith("\n" + task + "\n" + result), "review handoff")
@@ -137,8 +146,9 @@ def verify(args, stage, task, base, n):
         expected = "ACCEPT " if rev == chain[-1] else "REJECT "
         require(decision.splitlines()[0] == expected + rev, "wrong verdict")
         delegation = "Implement\n" + task + "\n" + decision
-        parent = rev
+        previous = pos
     head = chain[-1]
+    require(previous == len(chain) - 1, "unreviewed commits after last report")
     require(body(stage[-1], lead, args.human).splitlines()[0] == "FINAL ACCEPTED " + head,
             "wrong final")
     evidence(args.checks, n, "impl", head, assign, report)
@@ -163,7 +173,10 @@ Measure decision quality against the starting policy on varied examples where
 applicable. Aim for a maintainable, presentation-ready, responsive result.
 Coordinator: ensure both assigned seats are present before delegating to
 {args.peers[1]}. Require independent review by {args.peers[2]}
-on each clean committed revision including repairs. Use direct Band mentions;
+on each reported clean snapshot including repairs. Each report covers all
+commits since the prior report or stage baseline. Give the actual immediate
+Git parent of HEAD unless HEAD is the root commit. Review the entire snapshot,
+not just the last diff. Use direct Band mentions;
 paste this entire dispatch including all specifications verbatim into every
 delegation, plus the relevant report or rejection. No human questions, progress
 messages or approvals. Send the original User one direct FINAL ACCEPTED <full SHA>
