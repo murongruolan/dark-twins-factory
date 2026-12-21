@@ -10,8 +10,9 @@
 | F33 | 知远 | 已完成英文 PDF 7 页、BAND 交接与公开版应用实录 2:34、字幕、封面及上传文案；本地交队长终审，未代上传或提交 | TASKS.md、artifacts/f33/、运行机独立展示副本；不改公开结果仓 |
 | F34 | 知远 | 已独立评估 13 个公开生成季度、S4 历史语义及三种屏宽；记录 S3/S4 规划超时与 S4 冷历史并发风险，不作正式验收或隐藏成绩 | TASKS.md、artifacts/f34/、运行机独立评估副本；不动结果仓与正式房间 |
 | F35 | 知远 | 仅完成规则与时限评估、只读环境核查和 7 项模拟测试；按队长决定未启动新轮 | TASKS.md、artifacts/f35/、运行机独立预检；不改原结果仓或原房间 |
-| F36 | 知远 | [独立第二轮已启动](docs/f36.md)，18:42 S1 派工、原文转交已核对，23:00 北京时间只读检查，保留原版 | TASKS.md、docs/f36.md、scripts/formal_relay.py、tests/test_formal_relay.py、artifacts/f36/、运行机全新空间及新房间；不改原结果仓与旧轮次 |
+| F36 | 知远 | [独立第二轮](docs/f36.md) S1 返工中遇上游额度错误，阶段超时停机，未晋级；保留原版 | TASKS.md、docs/f36.md、scripts/formal_relay.py、tests/test_formal_relay.py、artifacts/f36/、运行机全新空间及新房间；不改原结果仓与旧轮次 |
 | F37 | 知远 | 已按交审快照校验多次提交，逐提交查范围、逐快照查直接父提交及裁决，最终 HEAD 需双席证据；独立回归 173/173，未启动新轮 | TASKS.md、scripts/formal_relay.py、tests/test_formal_relay.py、artifacts/f37/、运行机独立测试副本 |
+| F38 | 知远 | [独立第三轮已启动](docs/f38.md)，20:35:56 派工，20:37:02 原文转交，双模型工具实测通过；北京时间 23:00 核对 | TASKS.md、docs/f38.md、artifacts/f38/、运行机独立空间和新房间，不改旧轮次成果 |
 
 ## 第三轮：通用审查能力校准
 
