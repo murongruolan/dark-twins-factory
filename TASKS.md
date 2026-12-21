@@ -5,7 +5,8 @@
 | 编号 | 负责人 | 状态 | 范围 |
 |---|---|---|---|
 | F30 | 知远 | 已冻结运行；S1–S3 验收，S4 已提交但未完成交审，公开检查连续 4/4 | docs/f30.md、candidates/final/、scripts/formal_relay.py、tests/test_formal_relay.py、运行机与独立结果仓初始化 |
-| F31 | 知远 | 已核对导出与账单，独立交付副本通过 check 及干净克隆 4/4，待确认公开范围 | docs/f31.md、运行机私有交付副本及非应用材料（README、FACTORY、mandates、room、usage） |
+| F31 | 知远 | 已核对导出与账单，独立交付副本通过 check 及干净克隆 4/4，队长已确认公开范围 | docs/f31.md、运行机私有交付副本及非应用材料（README、FACTORY、mandates、room、usage） |
+| F32 | 知远 | 已发布 [结果仓 962810e](https://github.com/murongruolan/dark-twins-factory-result/commit/962810ed85a2060bbcda3fb0cb0b7398257484c5)；公开克隆核对 17 个提交、完整导出、指令、check、隔离 4/4、四版启动及 S4 桌面/窄屏交互通过，未代交赛事平台 | TASKS.md、独立结果仓 main、临时传输和核验副本 |
 
 ## 第三轮：通用审查能力校准
 
